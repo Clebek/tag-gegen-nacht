@@ -1,0 +1,44 @@
+/* Realistische Fassung: dunkles Metall und Leder statt Papier. Ergänzt style.css, Anordnung bleibt gleich. */
+:root{color-scheme:dark;--paper:#211d19;--ink:#efe6d4;--sun:#c8953c;--coral:#a9402a;--dusk:#7a5a2c;--mist:#37302a;--line:#75603f;--face:linear-gradient(#3d352d,#28221d);--lit:linear-gradient(#e0b25a,#a87428);--ink2:#1c140a;--off:#2a2724}
+body,body.dark{background:#0d0c0b}
+body.dark{--paper:#1c1b26;--ink:#e6e4f2;--sun:#8d78d8;--mist:#2f2d40;--dusk:#5a4aa0;--line:#595483;--face:linear-gradient(#38364c,#222130);--lit:linear-gradient(#a896ec,#6a55b8);--ink2:#100c20;--off:#26252c}
+button,.dark button{color:var(--ink);background:var(--face);border:1px solid var(--line);border-radius:7px;box-shadow:inset 0 1px 0 #ffffff22,0 2px 6px #000a}
+button:active,.dark button:active{transform:none;filter:brightness(.82);box-shadow:inset 0 2px 5px #0009}
+button.act,.dark button.act,#mBtns button,.dark #mBtns button,#pStage,.dark #pStage,#perk button,.dark #perk button,#pTow button,.dark #pTow button,#tNext,#rFoot button,#iPlay,#sGo,#sDots button.won{color:var(--ink2);background:var(--lit);border-color:#f3d79a88;box-shadow:inset 0 1px 0 #ffffff66,0 2px 8px #000b}
+button.off,.dark button.off,#pTrain button.off,.dark #pTrain button.off,#pAct button.off,#pStage.off,.dark #pStage.off,#pTow button.off,.dark #pTow button.off,#sGo:disabled{color:#a39b8f;background:var(--off);border-color:#4c463e;box-shadow:none}
+.plate,.dark .plate{background:linear-gradient(#2b2620ee,#191613ee);border:1px solid var(--line);border-radius:9px;box-shadow:inset 0 1px 0 #ffffff1c,0 3px 12px #000a}
+.dark .plate{background:linear-gradient(#292838ee,#171620ee)}
+#res i,.dark #res i,#build em,.dark #build em{color:#e9bd6a}.dark #res i,.dark #build em{color:#b9a8ff}
+#res b,.ph strong{color:#fff6e2}
+#dial{border-radius:6px}
+#abil button,.dark #abil button{color:#fff1d0;background:radial-gradient(circle at 50% 30%,#6b512b,#2b2118 75%);border:2px solid #b98e4a;box-shadow:inset 0 1px 2px #ffffff40,0 3px 9px #000b}
+.dark #abil button{color:#ece8ff;background:radial-gradient(circle at 50% 30%,#4c4088,#1d1a30 75%);border-color:#8f80cf}
+#abil .ult{background:radial-gradient(circle at 50% 30%,#b0522c,#44190f 78%)}.dark #abil .ult{color:#c8fff1;background:radial-gradient(circle at 50% 30%,#23645f,#0d1f28 78%)}
+#abil u{background:#0b0a09d0}
+.hpb div{background:#0a0908c0;border:1px solid #0009;height:10px;border-radius:3px}.hpb i{border-radius:2px;background:linear-gradient(#f2c566,#b57a22)}.dark .day i{background:linear-gradient(#f2c566,#b57a22)}.night i{background:linear-gradient(#a994f2,#5f49b0)}
+#mini{border:2px solid var(--line);border-radius:7px;box-shadow:0 3px 12px #000a}
+#goal{background:#14110ed9;color:#f3ead8;border:1px solid #ffffff1f;border-radius:7px}#goal.sky{background:#8d3a22;color:#fff}
+#toast{background:#1d1915f2;color:#fbf2df;border:1px solid var(--line);border-radius:7px}#warn{background:#a03722;border-radius:7px}
+#pStore,.dark #pStore{background:#100e0c;border:1px solid #0008;border-radius:4px}#pStore i{background:linear-gradient(#7fbf68,#3d7a35)}#pStore b{color:#fff;text-shadow:0 1px 2px #000}
+#pTrain button,.dark #pTrain button{background:linear-gradient(#4a4035,#2c2620)}.dark #pTrain button{background:linear-gradient(#423f5a,#262536)}#pTrain img{height:58px;margin:-4px 0 -2px}
+#pAct button,.dark #pAct button{background:var(--face);box-shadow:inset 0 1px 0 #ffffff1c}
+#card,.dark #card,#rBody{background:linear-gradient(#2a251fF6,#181512F8);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 70px #000c}.dark #card,.dark #rBody{background:linear-gradient(#292838F6,#161520F8)}
+h1{color:#f6e3b8;text-shadow:0 2px 6px #0009}.dark h1{color:#ddd4ff}
+label span,.dark label span,.tiles div,.dark .tiles div{background:#120f0d;border:1px solid #4d4336;border-radius:7px}label input:checked+span,.dark label input:checked+span{background:var(--lit);color:var(--ink2);border-color:#f3d79a88}
+#mList button:not(.act):not(.off),.chips button{background:var(--face)}.chips button.act{background:var(--lit);color:var(--ink2)}
+#mSaga{color:#ffeecb;background:linear-gradient(90deg,#17131299,#17131200),radial-gradient(circle at 86% 130%,#ffcf7a 0,#c26a2a 22%,#4a2c30 55%,#15141c 100%);border:1px solid var(--line);box-shadow:0 3px 12px #000a}
+#mCtrl,#mIntro,#mRep{background:var(--face)}
+#rFoot button{box-shadow:0 6px 24px #000c}
+.gr{stroke:#ffffff20}.ax{stroke:#ffffff70}.nt{fill:#ffffff10}.nums tbody tr{border-color:#ffffff20}#sel i{background:#ffffff26}
+#talk{background:linear-gradient(#0000 45%,#000d)}#tBox{background:linear-gradient(#2a251ff5,#181512f7);border:1px solid var(--line);border-radius:12px}#tFace{border-radius:8px}#tWho{color:#f0cf8c}#chat{background:#1d1915f0;border:1px solid var(--line);border-radius:9px}#chat canvas{border-radius:6px}
+#saga,#ctrl{background:#100e0d}#sPic{border-radius:10px}#sBtns{background:linear-gradient(#100e0d00,#100e0d 30%)}#sDots button{background:var(--face);color:#f3e7cd;border:2px solid #a78447}#sDots button:disabled{background:#23201dcc;color:#a59b8c;border-color:#5c5142;box-shadow:none}#sHero{color:#d3c39f}
+#cSkip{background:#0009;border-color:#fff3}
+#cine::before,#cine::after{background:#060505}#cine{text-shadow:0 2px 12px #000,0 0 3px #000}#cap::before{background:radial-gradient(closest-side,#000a,#0000)}
+.keys [data-hk]::after{background:#0d0c0b;border:1px solid #ffffff30}
+button:focus-visible,input:focus-visible+span{outline-color:#ffe3a6}
+/* Ladebild */
+#load{position:fixed;inset:0;z-index:99;display:grid;place-content:center;justify-items:center;gap:10px;padding:24px;background:radial-gradient(circle at 50% 38%,#3a2a18,#0d0b0a 62%);color:#f3e6cb;text-align:center}#load b{font:600 clamp(48px,14vw,96px)/.9 "Grenze Gotisch",serif}#load p{margin:0;font-size:18px}#load div{width:min(280px,70vw);height:8px;border-radius:4px;background:#0008;overflow:hidden;margin-top:6px}#load i{display:block;height:100%;width:0;background:linear-gradient(90deg,#a87428,#f0c878);transition:width .2s}
+#pTrain img{transform:scale(1.7);transform-origin:50% 62%}.duel img{transform:scale(1.8);transform-origin:50% 60%}
+#pTrain img,.duel img{pointer-events:none}
+/* Musikauswahl */
+#mus{background:#100e0d}#mMus{background:var(--face)}#uBack,.dark #uBack{color:var(--ink2);background:var(--lit);border-color:#f3d79a88}#uLic{color:#d3c39f}
