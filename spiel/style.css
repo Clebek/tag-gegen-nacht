@@ -53,7 +53,7 @@ label{flex:1;position:relative}label input{position:absolute;opacity:0;inset:0}l
 body.dark{--paper:#ece4fb;--ink:#22104a;--sun:#b79bff;--mist:#cfe9ee}
 .dark button,.dark .plate{box-shadow:0 3px 0 #7d68b5}.dark #abil button,.dark button.act,.dark #perk button,.dark #pTow button,.dark #pStage{box-shadow:0 3px 0 #5b3fb0}.dark #pTrain button{background:#d8c9fa}.dark button.off,.dark #pTrain button.off,.dark #pStage.off,.dark #pTow button.off{background:#cbc3d8;box-shadow:0 3px 0 #a096b5}.dark #res i,.dark #build em{color:#5a2f86}.dark .day i{background:#ffc92e}.dark #pStore{background:#cdbfe8}.dark #card{box-shadow:0 6px 0 #7d68b5,0 20px 60px #12041d99}.dark label span,.dark .tiles div{background:#d9cdf3}
 #task{margin:0;font-size:16px;text-align:center;font-weight:700;line-height:1.2;color:#fff;text-shadow:0 1px 3px #1a0826,0 0 3px #1a0826}
-#tabs{display:grid;grid-template-columns:2fr 3fr;gap:6px;margin-bottom:14px}#mList{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px}#mList button{text-align:left;padding:7px 11px;min-height:52px}#mList button:not(.act):not(.off){background:#fffaf0}#mList small{display:block;font-size:13px;font-weight:500}#mList button:disabled{cursor:default}
+#tabs{display:grid;grid-template-columns:repeat(3,auto);gap:6px;margin-bottom:14px}#mList{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px}#mList button{text-align:left;padding:7px 11px;min-height:52px}#mList button:not(.act):not(.off){background:#fffaf0}#mList small{display:block;font-size:13px;font-weight:500}#mList button:disabled{cursor:default}
 #mStory{margin:0 0 8px;line-height:1.4}#mGoal{margin:0 0 16px}details{margin-top:14px}summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}summary::before{content:"+";font-size:22px;width:24px}details[open] summary::before{content:"–"}details ul{margin:0}
 #goal.sky{background:#e4512b;color:#fff}
 #perk{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:440px}#perk button{background:var(--sun);box-shadow:0 3px 0 #b5711a;padding:8px;min-height:58px}#perk b,#pTow b{display:block;font-size:17px;font-weight:800}#perk span,#pTow span{font-weight:500;font-size:14px}
@@ -123,4 +123,19 @@ body.dark{--paper:#ece4fb;--ink:#22104a;--sun:#b79bff;--mist:#cfe9ee}
 #uHear{display:grid;grid-template-columns:1fr 1fr;gap:8px}#mus button:disabled{opacity:.5;cursor:default}#uVol{width:100%;height:44px;margin:0;accent-color:#ffb52e}#uLic{font-size:14px;margin:14px 0 0;color:#d9c8f2}#uLic a{color:inherit}
 #uBack{position:sticky;bottom:12px;width:100%;margin:18px 0 8px;min-height:54px;font-size:19px;font-weight:800;background:var(--sun);box-shadow:0 4px 0 #b5711a}
 
-#mHome{display:block;text-align:center;margin:14px 0 4px;padding:8px;color:inherit;font-weight:700}
+/* Zu zweit */
+#dState{margin:0 0 12px;line-height:1.35}#dState:empty,#dErr:empty{display:none}
+#dList{display:grid;gap:8px}#dList:not(:empty){margin-bottom:16px}#dList button{text-align:left;padding:11px 14px;background:var(--coral);box-shadow:0 4px 0 #9c3016;color:#fff}#dList b{display:block;font-size:20px;font-weight:800}#dList span{font-size:15px;font-weight:500;line-height:1.3}
+#dOpen,#dAgain,#dOld{width:100%;min-height:54px;font-size:20px;font-weight:800;background:var(--sun);box-shadow:0 4px 0 #b5711a}#dOld{margin-bottom:16px}button:disabled{opacity:.55;cursor:default}
+#dJoin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;margin-top:18px}#dJoin label{grid-column:1/3;font-weight:700}#dIn{height:48px;border:2px solid #b98f58;border-radius:12px;background:#fffaf0;color:var(--ink);font:800 22px/1 "Alegreya Sans",sans-serif;letter-spacing:.2em;text-transform:uppercase;padding:0 14px}#dIn:focus-visible{outline:3px solid var(--dusk);outline-offset:1px}#dIn::placeholder{color:#a08a78}#dErr{margin:6px 0 0;color:#a32c10;font-weight:700}
+#dWait{text-align:center}#dCode{display:block;font:800 72px/1 "Alegreya Sans",sans-serif;letter-spacing:.12em;margin:4px 0 10px;user-select:text;-webkit-user-select:text}#dHint{margin:0 auto 16px;max-width:44ch}#dStop,#dBye{width:100%;background:var(--mist)}#dMore{margin:0 0 10px;font-weight:700}#dBye{margin-top:10px}
+#hold{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:#12041d9e;color:#fff6dc;text-align:center}#hold>div{width:min(380px,100%);display:grid;gap:10px}#hold h2{font:600 60px/.95 "Grenze Gotisch",serif;margin:0}#hold p{margin:0 0 10px;font-size:20px;line-height:1.3;font-weight:700;text-wrap:balance}#hGo{min-height:54px;font-size:20px;font-weight:800;background:var(--sun)}
+#hold.count{background:#12041d33}#hold.count h2{font-size:150px;text-shadow:0 4px 24px #12041d}#hold.count p{text-shadow:0 1px 8px #12041d,0 0 3px #12041d}
+#net{position:absolute;top:162px;left:10px;max-width:min(38vw,190px);margin:0;font-size:13px;font-weight:700;line-height:1.15;color:#fff;text-shadow:0 1px 3px #1a0826,0 0 2px #1a0826;overflow-wrap:anywhere}
+#toast{z-index:20;pointer-events:none;position:fixed}
+
+/* Name und Einladung */
+#dNameL{display:block;font-weight:700;margin:14px 0 5px}#dName{width:100%;height:48px;margin-bottom:14px;border:2px solid #b98f58;border-radius:12px;background:#fffaf0;color:var(--ink);font:700 18px/1 "Alegreya Sans",sans-serif;padding:0 14px}#dName:focus-visible{outline:3px solid var(--dusk);outline-offset:1px}
+#dShare{width:100%;min-height:54px;margin-bottom:10px;font-size:20px;font-weight:800;background:var(--sun);box-shadow:0 4px 0 #b5711a}
+
+#mFoot{margin:16px 0 0;font-size:14px;line-height:1.35}#mFoot a{color:inherit}
