@@ -773,7 +773,7 @@ const SIDE = ['Tag', 'Nacht'], LAND = ['Flusstal', 'Gebirgspass', 'Seenland'];
 let listed = '';
 function duelPage() {
   if ($('duel').hidden) return; const s = NET.state, seat = NET.seat, ph = NET.phase, on = s === 'on' || s === 'off';
-  txt($('dState'), s === 'load' || (s === 'off' && ph === 'wait') ? 'Verbindung wird aufgebaut …' : s === 'none' ? 'Dieser Browser kann keine Verbindung zu anderen aufbauen. Gegen den Computer kannst du trotzdem spielen.' : s === 'off' ? 'Die Verbindung ist unterbrochen und wird neu aufgebaut …' : seat ? '' : 'Eröffne eine Partie und schick deinem Mitspieler den Link. Ein Konto braucht keiner von euch.');
+  txt($('dState'), s === 'off' && LEITUNG.stuck ? 'Der Spielserver ist gerade nicht erreichbar. Prüf deine Internetverbindung. Es wird weiter versucht …' : s === 'load' || (s === 'off' && ph === 'wait') ? 'Verbindung wird aufgebaut …' : s === 'none' ? 'Dieser Browser kann keine Verbindung zu anderen aufbauen. Gegen den Computer kannst du trotzdem spielen.' : s === 'off' ? 'Die Verbindung ist unterbrochen und wird neu aufgebaut …' : seat ? '' : 'Eröffne eine Partie und schick deinem Mitspieler den Link. Ein Konto braucht keiner von euch.');
   $('dHome').hidden = !on || !!seat; $('dWait').hidden = !(seat && ph === 'wait'); $('dAfter').hidden = !(seat && ph === 'over');
   if (seat === 'h' && ph === 'wait') { txt($('dCode'), NET.code); txt($('dHint'), `Du spielst den ${SIDE[NET.set.side]}`.replace('den Nacht', 'die Nacht') + `, Karte ${LAND[NET.set.map]}. Schick deinem Mitspieler den Link oder nenn ihm den Code. Komm danach hierher zurück und lass die Seite offen.`); }
   $('dShare').hidden = seat !== 'h';
