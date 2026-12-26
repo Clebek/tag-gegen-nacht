@@ -6,9 +6,9 @@ Echtzeit-Strategiespiel im Browser, für Touch und Maus. Licht schadet der Nacht
 
 | Ordner | Inhalt |
 |---|---|
-| `original/` | allein gegen den Computer, mit Kampagne, gezeichnete Grafik |
-| `realistisch/` | dasselbe mit realistischer Grafik, für später aufgehoben und von der Startseite aus nicht verlinkt |
-| `zu-zweit/` | zwei Menschen gegeneinander, gezeichnete Grafik |
+| `index.html`, `spiel/` | das Spiel mit gezeichneter Grafik: Kampagne, freies Spiel, zu zweit |
+| `original/`, `zu-zweit/` | nur Weiterleitungen für alte Links |
+| `realistisch/` | allein mit realistischer Grafik, für später aufgehoben und nicht verlinkt |
 | `zu-zweit-realistisch/` | zu zweit mit realistischer Grafik, ebenso aufgehoben |
 | `server/` | der Spielserver für Partien zu zweit |
 | `gemeinsam/` | was alle teilen: Karten, Computergegner, Kampagne, Musik, Schriften, Verbindung |

@@ -1,6 +1,7 @@
 {
 const $ = i => document.getElementById(i), cv = $('view'), cx = cv.getContext('2d'), lc = document.createElement('canvas'), lx = lc.getContext('2d');
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, KEY = 'tag-gegen-nacht-1';
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, KEY = 'tag-gegen-nacht-1', DUELL = 'tag-gegen-nacht-duell-1';   // DUELL: hier lagen die Spielstände, als „Zu zweit“ noch eine eigene Seite war
+try { const g = localStorage.getItem(DUELL); if (g && !localStorage.getItem(KEY)) localStorage.setItem(KEY, g); localStorage.removeItem(DUELL); } catch {}
 let ME = 0;                          // Seite des Spielers: 0 Tag, 1 Nacht
 const own = (d, n) => ME ? n : d;    // Text je Seite
 const HOME = { get 0() { return isSaga() ? 'Morgenwacht' : 'Heliodor'; }, get 1() { return isSaga() ? 'Nacht' : 'Nyxgard'; } };   // Namen der beiden Basislager
@@ -24,6 +25,7 @@ const seen = p => p.x > cam.x - vw / cam.z / 2 - 80 && p.x < cam.x + vw / cam.z 
 function burst(x, y, s, n, sp = 80) { for (let i = 0; i < n && fx.length < 260; i++) { const a = Math.random() * 6.28, v = sp * (.3 + Math.random()); fx.push({ t: 'dot', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, s, l: .5, a: .5, r: 2 + Math.random() * 3 }); } }
 
 emit = (k, d) => {
+  NET.overhear(k, d);
   if (k === 'hit') {
     const e = d.e;
     if (e.s === ME && isS(e) && clock - alarm > 7) { alarm = clock; pings.push({ x: e.x, y: e.y, l: 5 }); toast(NAMES[e.k] + ' wird angegriffen'); snd('alarm', 330, 220, .4, 'square', .04); }
@@ -59,6 +61,7 @@ emit = (k, d) => {
 
 /* ---------- Auswahl und Eingabe ---------- */
 const chosen = () => !G ? [] : sel === 'hero' ? [heroOf(ME)].filter(live) : sel === 'army' ? armyOf(ME) : sel === 'all' ? [...armyOf(ME), heroOf(ME)].filter(live) : (group = group.filter(i => live(byId.get(i)))).map(i => byId.get(i));
+const squadOf = () => sel === 'group' ? group : sel;
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), 2200); }
 const say = r => { if (r) { toast(r); snd('no', 180, 140, .12, 'square', .03); } return !r; };
 function pick(s) { sel = s; sync(); }
@@ -66,7 +69,7 @@ const world = (x, y) => ({ x: (x - vw / 2) / cam.z + cam.x, y: (y - vh / 2) / ca
 function mode(b, t = 0) { build = b; tele = t; ghost = null; if (b || t) picked = 0; sync(); }
 function command(p, foe) {
   const u = chosen(); if (!u.length) return toast(sel === 'hero' ? 'Dein Held kehrt gerade zurück' : 'Keine Einheiten ausgewählt');
-  order(u, foe ? { t: 'atk', id: foe.id } : { t: 'move', x: p.x, y: p.y });
+  if (!say(foe ? NET.run('atk', squadOf(), foe.id) : NET.run('go', squadOf(), Math.round(p.x), Math.round(p.y)))) return;
   fx.push({ t: 'mark', x: foe ? foe.x : p.x, y: foe ? foe.y : p.y, s: foe ? 1 : 0, l: .5, a: .5 }); snd('go', foe ? 300 : 500, foe ? 240 : 620, .07, 'sine', .04);
 }
 function hitAt(p, f, px = 14) {
@@ -88,7 +91,7 @@ function startHold(e) {
 function tap(p, right, touch) {
   if (!G || paused) return;
   if (build) { if (right) return mode(null); return place(p); }
-  if (tele) { const c = hitAt(p, e => isC(e) && e.s === ME && e.id !== tele && e.prog >= 1); if (c) { if (say(teleport(byId.get(tele), c))) { follow = false; cam.x = c.x; cam.y = c.y; } mode(null); } else { mode(null); toast('Teleport abgebrochen'); } return; }
+  if (tele) { const c = hitAt(p, e => isC(e) && e.s === ME && e.id !== tele && e.prog >= 1); if (c) { if (say(NET.run('tele', tele, c.id))) { follow = false; cam.x = c.x; cam.y = c.y; } mode(null); } else { mode(null); toast('Teleport abgebrochen'); } return; }
   const foe = hitAt(p, e => e.s !== ME); if (foe) return command(p, foe);
   if (!right) {
     const u = !chosen().length && hitAt(p, e => e.s === ME && !isS(e));
@@ -102,7 +105,7 @@ function place(p) {
   const q = snapSrc(build, p.x, p.y), h = heroOf(ME), why = canPlace(build, ME, q.x, q.y) || (h.bq.some(b => Math.hypot(b.x - q.x, b.y - q.y) < 85) ? 'Hier ist schon etwas geplant' : '');
   if (!live(h)) { toast('Dein Held kehrt gerade zurück'); return; }
   if (!say(why)) return;
-  h.o = null; h.bq.push({ k: build, ...q }); snd('plan', 600, 800, .08, 'sine', .05);
+  if (!say(NET.run('plan', build, Math.round(q.x), Math.round(q.y)))) return; snd('plan', 600, 800, .08, 'sine', .05);
   if (build === 'camp') mode(null); sync();
 }
 const pt = new Map(); let moved = false, pinch = 0;
@@ -134,8 +137,8 @@ mini.addEventListener('pointerdown', jump); mini.addEventListener('pointermove',
 
 const act = {
   hero: () => pick('hero'), army: () => pick('army'), all: () => pick('all'),
-  retreat: () => { const u = chosen(); if (u.length) { retreat(u); toast('Rückzug zum nächsten Lager'); } },
-  center: () => { follow = true; }, cast: i => { say(cast(heroOf(ME), i)); sync(); },
+  retreat: () => { const u = chosen(); if (u.length && say(NET.run('back', squadOf()))) { toast('Rückzug zum nächsten Lager'); } },
+  center: () => { follow = true; }, cast: i => { say(NET.run('cast', i)); sync(); },
   build: k => { mode(build === k ? null : k); }
 };
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => act[b.dataset.s]());
@@ -144,12 +147,12 @@ document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => act.build(b
 $('bRetreat').onclick = act.retreat; $('bCenter').onclick = act.center; $('pClose').onclick = () => { picked = 0; sync(); };
 $('bSound').onclick = () => { vol = (vol + 1) % 3; icon(); toast(['Musik und Geräusche an', 'Nur Geräusche', 'Ton aus'][vol]); try { localStorage.removeItem(KEY + 'mute'); localStorage.setItem(KEY + 'vol', vol); } catch {} };
 $('bMenu').onclick = () => menu();
-$('pGather').onclick = () => { const c = byId.get(picked), u = chosen(); if (c && u.length) { order(u, { t: 'go', x: c.x + 80, y: c.y + 35 }); toast('Auswahl ist unterwegs'); } };
+$('pGather').onclick = () => { const c = byId.get(picked), u = chosen(); if (c && u.length) { if (say(NET.run('go', squadOf(), c.x + 80, c.y + 35, 1))) toast('Auswahl ist unterwegs'); } };
 $('pTele').onclick = () => { const id = picked; if (!nearCamp(byId.get(id)).length) return say('Keine Einheiten am Lager'); mode(null, id); cam.z = Math.min(cam.z, .5); };
-document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { say(towerUp(byId.get(picked), b.dataset.u)); sync(); });
-document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const h = heroOf(ME), o = h.offer; if (!o) return; const k = o[+b.dataset.p]; choose(h, +b.dataset.p); toast(PERKS[k].n[ME] + ' gelernt'); snd('perk', 660, 990, .3, 'sine', .07); sync(); });
-$('pStage').onclick = () => { if (say(stageUp(byId.get(picked)))) snd('stage', 300, 600, .3, 'triangle', .06); sync(); };
-$('pUp').onclick = () => { if (say(upgrade(ME))) toast('Truppen sind jetzt stärker'); sync(); };
+document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { say(NET.run('tower', picked, b.dataset.u)); sync(); });
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const h = heroOf(ME), o = h.offer; if (!o) return; const k = o[+b.dataset.p]; if (!say(NET.run('perk', k))) return; toast(PERKS[k].n[ME] + ' gelernt'); snd('perk', 660, 990, .3, 'sine', .07); sync(); });
+$('pStage').onclick = () => { if (say(NET.run('stage', picked))) snd('stage', 300, 600, .3, 'triangle', .06); sync(); };
+$('pUp').onclick = () => { if (say(NET.run('up'))) toast('Truppen sind jetzt stärker'); sync(); };
 // Tasten für das offene Gebäude drücken einfach dessen Knöpfe
 const PANELKEY = { a: ['[data-k=blade]', '[data-u=far]'], s: ['[data-k=archer]', '[data-u=bright]'], d: ['[data-k=breaker]'], g: ['[data-k=rider]'], u: ['#pStage'], h: ['#pGather'], x: ['#pTele'], v: ['#pUp'] };
 const shown = b => b && b.offsetParent !== null;
@@ -173,6 +176,7 @@ addEventListener('keydown', e => {
   if (!e.repeat && (k === 'escape' || k === 'p')) {   // aus der Steuerung zurück, aus der Pause weiter
     if (!$('mus').hidden) { if (k === 'escape') $('uBack').click(); return; }
     if (!$('ctrl').hidden) { if (k === 'escape') $('cBack').click(); return; }
+    if (duel() && paused && !$('hold').hidden) { if (!$('hGo').hidden) { e.preventDefault(); $('hGo').click(); } return; }
     if (paused && started && !$('menu').hidden && !$('mCont').hidden) { e.preventDefault(); return $('mCont').click(); }
   }
   if (paused) return;
@@ -481,7 +485,7 @@ $('mMus').onclick = () => { hear = null; $('mus').hidden = false; $('mus').scrol
 $('uBack').onclick = () => { hear = null; $('mus').hidden = true; $('mMus').focus(); };
 
 /* ---------- Menü, Speichern, Schleife ---------- */
-function store() { if (started && G && G.over === null) try { localStorage.setItem(KEY, JSON.stringify(G)); } catch {} }
+function store() { if (G && G.duel) return NET.save(); if (started && G && G.over === null) try { localStorage.setItem(KEY, JSON.stringify(G)); } catch {} }
 function saved() { try { const g = JSON.parse(localStorage.getItem(KEY)); return g && g.ents && g.over === null ? g : null; } catch { return null; } }
 let mapPic = document.createElement('canvas'), painted = -1;
 function show() {                    // Karte malen, wenn sie gewechselt hat
@@ -491,31 +495,34 @@ function load(g) { adopt(g); side(); show(); }
 function side() {                    // Bedienung an die eigene Seite anpassen
   ME = G.me; document.body.classList.toggle('dark', !!ME); txt($('essN'), own('Lichtessenz', 'Schattenessenz')); txt($('uN'), own('Zenit', 'Erlöschen'));
   $('pTrain').innerHTML = Object.keys(UNITS).map(k => `<button data-k="${k}"><img alt="" src="${SPR[k + ME].c.toDataURL()}">${UNITS[k][0][ME]}<small>${UNITS[k][1]}, ${DEF[k].cost}</small></button>`).join(''); labelKeys();
-  $('pTrain').querySelectorAll('button').forEach(b => b.onclick = () => { if (say(train(byId.get(picked), b.dataset.k))) snd('train', 500, 700, .1, 'sine', .05); sync(); });
+  $('pTrain').querySelectorAll('button').forEach(b => b.onclick = () => { if (say(NET.run('train', picked, b.dataset.k))) snd('train', 500, 700, .1, 'sine', .05); sync(); });
   document.querySelectorAll('[data-u]').forEach(b => { const f = b.dataset.u === 'far'; txt(b.children[0], f ? own('Leuchtturm', 'Schattenturm') : own('Brennspiegel', 'Finsterauge')); txt(b.children[1], (f ? own('größerer Lichtkreis', 'größeres Schattenfeld') : own('stärkeres Licht', 'tieferer Schatten')) + ', ' + TOWUP[b.dataset.u].cost); });
 }
 let tab = 'free', mis = 0, done = 0; try { done = clamp(+localStorage.getItem(KEY + 'camp') || 0, 0, 6); } catch {}
 const INTRO = 'Zwei Mächte, ein Land. Führe deinen Helden, baue ein Netz aus Energie und zerstöre das Basislager deines Gegners.';
 function menu() {
-  paused = true; store(); $('menu').hidden = false; $('mRep').hidden = true; $('mIntro').hidden = started; $('mCont').hidden = !(started ? G.over === null : saved());
+  if (duel()) { say(NET.run('pause', 1)); return holdOn(); }
+  if (started && !G.duel && tab === 'duel') tab = 'free'; paused = true; store(); $('menu').hidden = false; $('mRep').hidden = true; $('mIntro').hidden = started; $('mCont').hidden = !(started ? G.over === null : saved());
   const M = started && MISSIONS[G.mi]; txt($('mTitle'), started ? 'Pause' : 'Tag gegen Nacht'); txt($('mText'), M ? `${M.name}: ${M.task}` : INTRO); shelf();
 }
 function shelf() { txt($('mMusN'), vol > 0 ? 'aus' : TUNES[tune].n);                  // Auswahl unter dem Titel: freies Spiel oder Einführungskampagne
+  $('tDuel').classList.toggle('act', tab === 'duel'); $('duel').hidden = tab !== 'duel'; $('mBtns').hidden = tab === 'duel'; if (tab === 'duel') $('dSet').append($('mSide'), $('mMap')); else $('free').prepend($('mSide'), $('mMap')); duelPage();
   $('tFree').classList.toggle('act', tab === 'free'); $('tCamp').classList.toggle('act', tab === 'camp'); $('free').hidden = tab !== 'free'; $('camp').hidden = tab !== 'camp';
   $('mList').innerHTML = MISSIONS.slice(0, SAGA0).map((m, i) => `<button data-m="${i}" class="${i === mis ? 'act' : ''}${i > done ? ' off' : ''}" ${i > done ? 'disabled' : ''}>${m.name}<small>${i < done ? 'geschafft' : i > done ? 'noch verschlossen' : m.me ? 'du spielst die Nacht' : 'bereit'}</small></button>`).join('');
   $('mList').querySelectorAll('button').forEach(b => b.onclick = () => { mis = +b.dataset.m; shelf(); });
   txt($('mStory'), MISSIONS[mis].story); txt($('mTask'), MISSIONS[mis].task); txt($('mNew'), tab === 'camp' ? 'Partie beginnen' : 'Neues Spiel');
 }
-$('tFree').onclick = () => { tab = 'free'; shelf(); }; $('tCamp').onclick = () => { tab = 'camp'; mis = Math.min(done, 5); shelf(); };
+$('tDuel').onclick = () => { tab = 'duel'; shelf(); }; $('tFree').onclick = () => { tab = 'free'; shelf(); }; $('tCamp').onclick = () => { tab = 'camp'; mis = Math.min(done, 5); shelf(); };
 function play() { $('menu').hidden = true; $('hud').hidden = false; paused = false; started = true; try { ac = ac || new AudioContext(); ac.resume(); } catch {} size(); sync(); }
 function reset() { clearCine(); sel = 'hero'; group = []; picked = 0; build = null; tele = 0; fx = []; pings = []; follow = true; }
 function end(w) {
-  try { localStorage.removeItem(KEY); } catch {}
+  if (!G.duel) try { localStorage.removeItem(KEY); } catch {}
   if (G.sg) return sagaEnd(w); if (w === ME && G.mi >= 0) { done = Math.max(done, G.mi + 1); try { localStorage.setItem(KEY + 'camp', done); } catch {} }
   startFin(w);
 }
 function verdict() {                 // Überschrift und Satz zum Ausgang
   if (G.sg) { const M = MISSIONS[G.mi], won = !G.over; return [won ? 'Geschafft!' : 'Noch nicht', won ? M.end || (M.shard ? `Splitter ${M.shard} von 5 gehört dir. ${GIFTS[M.shard]}` : `„${M.name}“ ist gewonnen.`) : (G.why || 'Morgenwacht ist gefallen.') + ' Versuch es noch einmal.']; }
+  if (G.why === 'give') return [G.over ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt', G.over === ME ? 'Dein Gegner hat aufgegeben.' : 'Du hast aufgegeben.'];
   const w = G.over, won = w === ME, M = MISSIONS[G.mi], fell = !baseOf(1 - ME) || !live(baseOf(1 - ME));
   return [M ? (won ? (G.mi === 5 ? 'Das Licht bleibt' : 'Geschafft!') : 'Noch nicht') : w ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt',
     won ? (M ? (G.mi === 5 ? 'Nyxgard ist gefallen, und am Morgen blüht das Seenland. Die Einführungskampagne ist zu Ende. Danke fürs Spielen!' : `„${M.name}“ ist gewonnen. Die nächste Partie wartet.`) : fell ? HOME[1 - ME] + ' liegt in Trümmern.' : '') : `${HOME[ME]} ist gefallen. Halte beim nächsten Mal mehr Truppen in der Nähe.`];
@@ -523,9 +530,9 @@ function verdict() {                 // Überschrift und Satz zum Ausgang
 function results() {                 // Auswertung zeigen, von dort geht es ins Menü
   const [t, x] = verdict(), M = MISSIONS[G.mi]; $('cine').hidden = true; $('hud').hidden = true; $('menu').hidden = true; $('report').hidden = false; $('report').scrollTop = 0;
   if (M && !G.sg) { tab = 'camp'; mis = G.over === ME ? Math.min(G.mi + 1, 5) : G.mi; }
-  report({ el: $('rBody'), title: t, sub: `${x} ${G.sg ? 'Kapitel ' + (G.sg.n + 1) : M ? 'Einführungskampagne' : ['Leicht', 'Mittel', 'Schwer'][G.diff]}, ${MAP.name}.`, home: HOME, units: UNITS, me: ME });
+  report({ el: $('rBody'), title: t, sub: `${x} ${G.sg ? 'Kapitel ' + (G.sg.n + 1) : M ? 'Einführungskampagne' : ['Leicht', 'Mittel', 'Schwer', 'Duell'][G.diff]}, ${MAP.name}.`, home: HOME, units: UNITS, me: ME });
 }
-$('rNext').onclick = () => { if (G.sg) { if (rep) rep.run = false; $('report').hidden = true; return openSaga(); } const [t, x] = verdict(); $('report').hidden = true; if (rep) rep.run = false; $('menu').hidden = false; $('mCont').hidden = true; $('mRep').hidden = false; $('mIntro').hidden = true; txt($('mTitle'), t); txt($('mText'), x); shelf(); };
+$('rNext').onclick = () => { if (G.sg) { if (rep) rep.run = false; $('report').hidden = true; return openSaga(); } const [t, x] = verdict(); $('report').hidden = true; if (rep) rep.run = false; $('menu').hidden = false; $('mCont').hidden = true; $('mRep').hidden = false; $('mIntro').hidden = true; if (G.duel) tab = 'duel'; txt($('mTitle'), t); txt($('mText'), x); shelf(); };
 $('mRep').onclick = () => { $('menu').hidden = true; $('report').hidden = false; };
 $('mIntro').onclick = () => { $('menu').hidden = true; gate(); startIntro(); };
 
@@ -670,7 +677,7 @@ function introStep(c, dt) {
   if (n === 6) go(W / 2, H / 2 + 60, .75, W / 2, H / 2 + 60, .95);
   if (c.t > SCENE * 7) leaveIntro();
 }
-$('iPlay').onclick = startIntro; $('iSkip').onclick = leaveIntro;
+$('iPlay').onclick = startIntro; $('iSkip').onclick = () => { const c = invited(); leaveIntro(); if (c) enterGame(c); };
 $('cSkip').onclick = () => { if (!cine) return; cine.k === 'intro' ? leaveIntro() : finDone(); };
 
 /* ---------- Kampagne: Weltkarte, Gespräche, Fortschritt ---------- */
@@ -689,7 +696,7 @@ function talkCam(dt) { const t = tk.to; if (!t) return; const q = 1 - Math.exp(-
 $('tNext').onclick = e => { e.stopPropagation(); if (tk) talkOn(); }; $('tSkip').onclick = e => { e.stopPropagation(); if (tk) talkEnd(); }; $('talk').onclick = () => { if (tk) talkOn(); };
 
 const ROAD = [[110, 640], [270, 560], [470, 640], [620, 545], [440, 455], [180, 420], [130, 270], [350, 290], [590, 300], [440, 130]], C0 = SAGA0;
-function openSaga() {
+function openSaga() { NET.leave();
   clearCine(); for (const i of ['hud', 'menu']) $(i).hidden = true; paused = true; $('saga').hidden = false; $('saga').scrollTop = 0; sg = Math.min(trip.done, MISSIONS.length - C0 - 1); atlas(); sagaCard();
 }
 function sagaCard() {
@@ -724,7 +731,7 @@ function sagaEnd(w) {
 }
 
 $('mNew').onclick = () => {
-  clearCine(); const v = n => +document.querySelector(`[name=${n}]:checked`).value, M = MISSIONS[mis];
+  NET.leave(); clearCine(); const v = n => +document.querySelector(`[name=${n}]:checked`).value, M = MISSIONS[mis];
   if (tab === 'camp') newGame(M.diff, M.map, { me: M.me, mi: mis }); else newGame(v('diff'), v('map'), { me: v('side') });
   side(); show(); reset(); const h = heroOf(ME); cam.x = h.x; cam.y = h.y; play();
 };
@@ -734,21 +741,22 @@ function controls(keys) {
 $('mCtrl').onclick = () => { controls(document.body.classList.contains('keys')); $('ctrl').scrollTop = 0; $('cBack').focus({ preventScroll: true }); };
 $('cMouse').onclick = () => controls(true); $('cTouch').onclick = () => controls(false);
 $('cBack').onclick = () => { $('ctrl').hidden = true; $('mCtrl').focus(); };
-$('mCont').onclick = () => { if (!started) clearCine(); if (!started) { load(saved()); reset(); } play(); };
+$('mCont').onclick = () => { NET.leave(); if (!started) clearCine(); if (!started) { load(saved()); reset(); } play(); };
 let eco = false, slow = 0;            // schwache Geräte: gröberes Bild ohne lange Schatten
 function size() {
   dpr = Math.min(devicePixelRatio || 1, eco ? 1.25 : 2); const first = vw === 1; vw = Math.max(1, innerWidth); vh = Math.max(1, innerHeight); cv.width = vw * dpr; cv.height = vh * dpr; lc.width = Math.ceil(vw / 4); lc.height = Math.ceil(vh / 4); bl.width = Math.ceil(vw * dpr / 2); bl.height = Math.ceil(vh * dpr / 2);
   if (first) cam.z = clamp(Math.min(vw / 700, vh / 720), .55, 1.05);
 }
-addEventListener('resize', size); document.addEventListener('visibilitychange', () => { if (document.hidden) music(); if (cine && ac) document.hidden ? ac.suspend() : ac.resume(); if (document.hidden && started && !paused) menu(); });
+addEventListener('resize', size); document.addEventListener('visibilitychange', () => { if (document.hidden) music(); if (cine && ac) document.hidden ? ac.suspend() : ac.resume(); if (document.hidden && started && !paused && !duel()) menu(); });
 let last = 0, acc = 0, hud = 0, sav = 0;
 function drift(dt) { for (const f of fx) { f.l -= dt; if (f.vx) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.t === 'leaf' ? 12 : 120) * dt; } } fx = fx.filter(f => f.l > 0); }
 function frame(now) {
   requestAnimationFrame(frame);
   const real = (now - last) / 1000 || 0, dt = Math.min(.1, real); last = now; if (!G) return;
+  if (G.duel) duelTick(dt);
   clock += dt; if ((!paused || cine) && !eco) { slow = slow * .98 + dt * .02; if (slow > .036 && !document.hidden) { eco = true; size(); } }
   if (!paused) {
-    acc += dt; while (acc >= 1 / 30) { step(1 / 30); if (G.over === null) ai(1 - ME, 1 / 30); acc -= 1 / 30; }
+    acc += dt; while (acc >= 1 / 30) { step(1 / 30); if (G.over === null && !G.duel) ai(1 - ME, 1 / 30); acc -= 1 / 30; }
     lifeStep(dt);
     drift(dt);
     for (const p of pings) p.l -= dt; pings = pings.filter(p => p.l > 0);
@@ -759,11 +767,70 @@ function frame(now) {
   if (tk) talkCam(dt); if (cine) { cineStep(Math.min(1, real)); lifeStep(dt); drift(dt); }
   draw();
 }
+
+/* ---------- Zu zweit: Lobby im Menü und Hinweise während der Partie ---------- */
+const duel = () => started && !!G && !!G.duel && G.over === null && !!NET.seat;
+const SIDE = ['Tag', 'Nacht'], LAND = ['Flusstal', 'Gebirgspass', 'Seenland'];
+let listed = '';
+function duelPage() {
+  if ($('duel').hidden) return; const s = NET.state, seat = NET.seat, ph = NET.phase, on = s === 'on' || s === 'off';
+  txt($('dState'), s === 'off' && LEITUNG.stuck ? 'Der Spielserver ist gerade nicht erreichbar. Prüf deine Internetverbindung. Es wird weiter versucht …' : s === 'load' || (s === 'off' && ph === 'wait') ? 'Verbindung wird aufgebaut …' : s === 'none' ? 'Dieser Browser kann keine Verbindung zu anderen aufbauen. Gegen den Computer kannst du trotzdem spielen.' : s === 'off' ? 'Die Verbindung ist unterbrochen und wird neu aufgebaut …' : seat ? '' : 'Eröffne eine Partie und schick deinem Mitspieler den Link. Ein Konto braucht keiner von euch.');
+  $('dHome').hidden = !on || !!seat; $('dWait').hidden = !(seat && ph === 'wait'); $('dAfter').hidden = !(seat && ph === 'over');
+  if (seat === 'h' && ph === 'wait') { txt($('dCode'), NET.code); txt($('dHint'), `Du spielst den ${SIDE[NET.set.side]}`.replace('den Nacht', 'die Nacht') + `, Karte ${LAND[NET.set.map]}. Schick deinem Mitspieler den Link oder nenn ihm den Code. Komm danach hierher zurück und lass die Seite offen.`); }
+  $('dShare').hidden = seat !== 'h';
+  if (seat === 'g' && ph === 'wait') { txt($('dCode'), NET.code); txt($('dHint'), NET.waited > 6000 ? 'Unter diesem Code meldet sich niemand. Stimmt der Code, und hat dein Mitspieler die Seite noch offen?' : 'Du trittst der Partie bei …'); }
+  if (ph === 'over') { txt($('dMore'), !NET.here ? `${NET.foe} ist nicht mehr da.` : NET.theirs ? `${NET.foe} möchte eine Revanche.` : NET.wants ? `Warte auf ${NET.foe} …` : 'Bei der Revanche tauscht ihr die Seiten.'); $('dAgain').disabled = !NET.here || NET.wants; }
+  const old = !seat && NET.saved(); $('dOld').hidden = !old; if (old) txt($('dOld'), `Partie ${old.code} fortsetzen`);
+  const g = seat ? [] : NET.games(), key = JSON.stringify(g); if (key === listed) return; listed = key;
+  $('dList').replaceChildren(...g.map(q => { const b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'); n.textContent = q.self ? 'Deine Partie von einem anderen Gerät' : `Gegen ${q.name || 'einen Mitspieler'} antreten`; t.textContent = `${q.run ? 'Läuft schon, Platz ist frei. ' : ''}Du spielst ${q.side ? 'die Nacht' : 'den Tag'}, Karte ${LAND[q.map]}, Code ${q.code}`; b.append(n, t); b.onclick = () => enterGame(q.code, q.lob); return b; }));
+}
+function enterGame(c, lob) { wake(); NET.join(c, lob); }
+$('dOpen').onclick = () => { wake(); const v = n => +document.querySelector(`[name=${n}]:checked`).value; NET.drop(); NET.open(v('side'), v('map')); };
+$('dJoin').onsubmit = e => { e.preventDefault(); const c = $('dIn').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) return txt($('dErr'), 'Der Code besteht aus vier Buchstaben.'); txt($('dErr'), ''); $('dIn').value = ''; $('dIn').blur(); const g = NET.games().find(q => q.code === c); enterGame(c, g && g.lob); };
+/* Einladung: Der Link trägt den Code, der Mitspieler muss nur noch einmal tippen */
+const invited = () => { const c = (new URLSearchParams(location.search).get('code') || '').toUpperCase(); const own = NET.saved(); return /^[A-Z]{4}$/.test(c) && !(own && own.code === c) ? c : ''; };   // den eigenen Link geöffnet: dann lieber fortsetzen
+const uninvite = () => { const u = new URL(location.href); if (u.searchParams.has('code')) { u.searchParams.delete('code'); history.replaceState(null, '', u); } $('iPlay').hidden = false; txt($('iSkip'), 'Direkt ins Spiel'); };
+$('dShare').onclick = async () => {
+  const u = new URL(location.href); u.searchParams.set('code', NET.code); u.hash = ''; const url = u.href, text = `Spiel mit mir Tag gegen Nacht. Code: ${NET.code}`;
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) try { await navigator.share({ title: 'Tag gegen Nacht', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); txt($('dShare'), 'Link kopiert'); setTimeout(() => txt($('dShare'), 'Link an Mitspieler schicken'), 2500); } catch { txt($('dHint'), url); }
+};
+$('dName').value = LEITUNG.name; $('dName').onchange = () => { LEITUNG.name = $('dName').value; };
+$('dStop').onclick = $('dBye').onclick = () => { uninvite(); NET.leave(); shelf(); };
+$('dOld').onclick = () => { const o = NET.saved(); if (!o) return shelf(); wake(); NET.open(o.set.side, o.set.map, o); };
+$('dAgain').onclick = () => { wake(); NET.again(); };
+function enterField() { side(); show(); reset(); const h = heroOf(ME); cam.x = h.x; cam.y = h.y; cam.z = zoomOf(1); $('report').hidden = true; play(); paused = true; }
+function duelTick(dt) {
+  if (!NET.seat) return; const w = NET.tick(dt); NET.smooth(dt); if (G.over !== null || !started) { $('hold').hidden = true; return; }
+  paused = !!w; holdOn(w); txt($('net'), `${NET.foe}${NET.rtt ? `, ${Math.round(NET.rtt)} ms` : ''}`); $('net').hidden = false;
+}
+let shownHold = '';
+function holdOn(w = NET.tick(0)) {   // Tafel über dem Spielfeld, solange die Partie steht
+  const k = w ? w.join() + NET.foe : ''; if (k === shownHold && $('hold').hidden === !w) return; shownHold = k; $('hold').hidden = !w; if (!w) return;
+  const [r, v] = w, mine = v === ME, cnt = r === 'count'; $('hold').classList.toggle('count', cnt); if (build || tele) mode(null);
+  txt($('hTit'), cnt ? v : r === 'pause' ? 'Pause' : r === 'full' ? 'Schon besetzt' : r === 'sync' ? 'Gleich geht es los' : 'Die Partie wartet');
+  txt($('hTxt'), cnt ? `Du führst ${ME ? 'die Nacht' : 'den Tag'}` : r === 'pause' ? (mine ? 'Du hast angehalten. Die Partie steht für euch beide.' : `${NET.foe} hat angehalten.`) : r === 'full' ? 'In dieser Partie spielen schon zwei.' : r === 'sync' ? 'Das Schlachtfeld wird übertragen …' : r === 'gone' ? `${NET.foe} ist nicht verbunden. Mit dem Code ${NET.code} geht es weiter, sobald ihr beide wieder da seid.` : mine ? 'Gleich geht es weiter.' : `${NET.foe} hat die Seite gerade nicht offen oder die Verbindung hängt. Es geht von selbst weiter.`);
+  $('hGo').hidden = r !== 'pause'; $('hGive').hidden = r !== 'pause'; $('hCtrl').hidden = $('hMus').hidden = r !== 'pause'; $('hOut').hidden = r === 'pause' || cnt; txt($('hGive'), 'Aufgeben'); $('hGive').dataset.sure = '';
+}
+$('hGo').onclick = () => { say(NET.run('pause', 0)); };
+$('hCtrl').onclick = () => $('mCtrl').click(); $('hMus').onclick = () => $('mMus').click();
+$('hGive').onclick = () => { const b = $('hGive'); if (!b.dataset.sure) { b.dataset.sure = '1'; return txt(b, 'Wirklich aufgeben?'); } say(NET.run('give')); };
+$('hOut').onclick = () => { uninvite(); NET.save(); NET.leave(); $('hold').hidden = true; $('net').hidden = true; started = false; tab = 'duel'; leaveIntro(); };
+const netUi = {
+  key: DUELL + 'partie', lobby() { if (!$('menu').hidden) duelPage(); }, synced() { lifeInit(); const h = heroOf(ME); if (h) { cam.x = h.x; cam.y = h.y; } sync(); },
+  begin(set, me, guest) { clearCine(); newGame(3, set.map, { me, off: set.seed % 2 ? 60 : 0, seed: set.seed, duel: true, guest }); enterField(); },
+  resume(g) { clearCine(); adopt(g); enterField(); }
+};
+setInterval(() => { if (!$('menu').hidden) duelPage(); }, 1000);
+
 paintSprites(); icon();
 size(); gate();
 function boot(d) { if (d && d.g && d.g.ents) { clearCine(); load(d.g); if (d.g.over === null) { play(); menu(); } } }
-const hot = window.claude?.hot; hot?.snapshot?.(() => started && G.over === null ? { g: G } : {});
+const hot = window.claude?.hot; hot?.snapshot?.(() => started && !G.duel && G.over === null ? { g: G } : {});
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
+NET.start(netUi);
+if (invited() || NET.saved()) tab = 'duel';
+if (invited()) { $('iPlay').hidden = true; txt($('iSkip'), `Partie ${invited()} beitreten`); }
 requestAnimationFrame(frame);
 window.TGN = { get juke() { return juke; }, get ac() { return ac; }, get sel() { return sel; }, get cine() { return cine; }, seek: t => { cine.man = t; }, results, cam, get state() { return G; }, set: g => { G = g; }, draw, sync, look: (x, y, z) => { follow = false; cam.x = x; cam.y = y; if (z) cam.z = z; }, pick: i => { picked = i; sync(); } };
 }
