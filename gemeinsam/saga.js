@@ -74,9 +74,21 @@ MISSIONS.push(
     goal() { const g = G.sg; if (g.hold) return [Math.min(60, Math.floor(g.hold)), 60, 'Leuchtfeuer brennt, Sekunden']; const b = baseOf(0), n = b ? Math.max(...G.ents.filter(e => isS(e) && e.s === 0 && e.comp === b.comp).map(e => e.x)) : 0; return [Math.max(0, Math.min(99, Math.round((n - 300) / 24.2))), 100, 'Lichtstraße']; },
     lost: () => G.ents.some(e => e.bk) ? '' : 'Das Leuchtfeuer ist zerstört. Ohne es bleibt der dritte Splitter verloren.' }
 );
+/* Ab der Mitte steigt die Schwierigkeit mit jedem Kapitel. Kapitel 1 bis 4 spielen nach EASE (sim.js), danach gilt eine Zeile hieraus.
+   dmg: Schaden der Gegner, sky: Schaden durch Dunkelheit, plus: Essenz des Spielers, tough: Leben der Gegner,
+   every: Abstand der Angriffswellen, more: so viele Gegner kommen je Welle höchstens dazu */
+const RISE = [
+  { dmg: .66, sky: .6, plus: 1.3, tough: 1, every: 1, more: 1 },         // 5 Die Lichtstraße
+  { dmg: .82, sky: .67, plus: 1.25, tough: 1.15, every: .88, more: 1 },  // 6 Der gefrorene See
+  { dmg: .88, sky: .74, plus: 1.2, tough: 1.18, every: 1, more: 0 },     // 7 Der Wald ohne Wiederkehr (keine Wellen)
+  { dmg: .96, sky: .8, plus: 1.16, tough: 1.22, every: .86, more: 2 },   // 8 Unter dem schwarzen Mond
+  { dmg: 1, sky: .86, plus: 1.14, tough: 1.26, every: .84, more: 3 },    // 9 Der Sonnenturm
+  { dmg: 1.02, sky: .9, plus: 1.13, tough: 1.26, every: .92, more: 2 }   // 10 Der erste Morgen (schon von sich aus das schwerste, deshalb weniger Zugabe)
+], RISE0 = 4, EXTRA = ['blade', 'archer', 'breaker'];
+const rise = () => (G.sg && G.sg.up && RISE[G.sg.n - RISE0]) || null;   // up fehlt in älteren Spielständen: die laufen unverändert weiter
 const GIFTS = ['', 'Aurels Laterne leuchtet jetzt deutlich weiter.', 'Türme und Lager kosten 20 % weniger.', 'Zenit steht dir ab jetzt auf jeder Heldenstufe offen.'];
 function sagaSetup(M, hero) {
-  G.sg = { n: M.saga, pts: [], creep: null, wave: 0, wt: M.waves ? M.waves.first : 0, camp: null, said: [] }; G.sh = M.sh; const h = heroOf(0);
+  G.sg = { n: M.saga, up: 1, pts: [], creep: null, wave: 0, wt: M.waves ? M.waves.first : 0, camp: null, said: [] }; G.sh = M.sh; const h = heroOf(0);
   if (hero) { h.lv = hero.lv; h.xp = hero.xp; h.pk = { ...hero.pk }; h.pend = hero.pend || 0; h.mx = h.hp = 420 + 15 * (h.lv - 1) + 100 * pk(h, 'life'); offer(h); }
   if (!MAP.home[0]) { const w = MAP.way[0]; h.x = w[0] + 60; h.y = w[1]; } M.setup(); index(); network(0);
 }
@@ -88,7 +100,7 @@ function sagaStep(dt) {
     if (p.on && !p.bad) { if ((p.t += dt) >= p.need) { p.done = true; G.net = 0; emit('woke', { x: p.x, y: p.y, s: 0 }); if (M.wake) M.wake(p); } } else p.t = Math.max(0, p.t - dt);
   }
   if (W0 && g.wave < W0.n && (g.wt -= dt) <= 0) {
-    const at = W0.from ? W0.from() : W0.at; g.wt = W0.every; if (at.length && night().length < 24) { const k = W0.mk(g.wave), p = at[g.wave % at.length]; band(1, ...p, k, { ...(W0.o ? W0.o() : {}), w: 1 }); if (M.onWave) M.onWave(g.wave); g.wave++; }
+    const at = W0.from ? W0.from() : W0.at; const u = rise(); g.wt = W0.every * (u ? u.every : 1); if (at.length && night().length < 24) { const k = W0.mk(g.wave).concat(u ? EXTRA.slice(0, Math.min(u.more, g.wave / 2 | 0)) : []), p = at[g.wave % at.length]; band(1, ...p, k, { ...(W0.o ? W0.o() : {}), w: 1 }); if (M.onWave) M.onWave(g.wave); g.wave++; }
   }
   if (M.tick) M.tick(dt);
   if ((g.chk = (g.chk || 0) - dt) > 0) return; g.chk = 1;
