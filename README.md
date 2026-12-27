@@ -6,11 +6,11 @@ Echtzeit-Strategiespiel im Browser, für Touch und Maus. Licht schadet der Nacht
 
 | Ordner | Inhalt |
 |---|---|
-| `index.html`, `spiel/` | das Spiel mit gezeichneter Grafik: Kampagne, freies Spiel, zu zweit |
+| `index.html`, `spiel/` | das Spiel mit gezeichneter Grafik: Kampagne, freies Spiel, zu zweit, zwei gegen zwei |
 | `original/`, `zu-zweit/` | nur Weiterleitungen für alte Links |
 | `realistisch/` | allein mit realistischer Grafik, für später aufgehoben und nicht verlinkt |
 | `zu-zweit-realistisch/` | zu zweit mit realistischer Grafik, ebenso aufgehoben |
-| `server/` | der Spielserver für Partien zu zweit |
+| `server/` | der Spielserver für gemeinsame Partien |
 | `gemeinsam/` | was alle teilen: Karten, Computergegner, Kampagne, Musik, Schriften, Verbindung |
 
 Es gibt keinen Bauschritt. Zum Ausprobieren auf dem eigenen Rechner genügt ein einfacher Webserver, etwa `python3 -m http.server`.
@@ -26,3 +26,7 @@ Einer eröffnet die Partie und schickt den Link. Ein Konto braucht niemand. Beid
 Der Server liegt in `server/` (Cloudflare Worker mit einem Durable Object je Code). Ändert er sich, muss er einzeln neu bereitgestellt werden, etwa mit `npx wrangler deploy` in diesem Ordner. GitHub Pages tut das nicht. Er nimmt nur Verbindungen von clebek.github.io und vom eigenen Rechner an.
 
 Fremde Bestandteile: [LIZENZEN.md](LIZENZEN.md)
+
+### Zwei gegen zwei
+
+Zwei Tagspieler gegen zwei Nachtspieler, auf den Karten mit `starts`. Freie Plätze und Ausgefallene übernimmt der Computer. Spieler sind 0 und 2 (Tag), 1 und 3 (Nacht); was dem zweiten Spieler einer Seite gehört, trägt `b: 1`. Der Gastgeber rechnet die Partie und vergibt die Plätze (`gemeinsam/net.js`). Eine Seite hat verloren, wenn beide Basislager gefallen sind.
