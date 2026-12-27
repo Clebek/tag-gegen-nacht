@@ -95,6 +95,7 @@
     <fieldset id="mMap"><legend>Karte</legend>
       <label><input type="radio" name="map" id="k0" value="0" checked><span>Flusstal</span></label><label><input type="radio" name="map" id="k1" value="1"><span>Gebirgspass</span></label><label><input type="radio" name="map" id="k2" value="2"><span>Seenland</span></label>
     </fieldset>
+    <fieldset id="mBig" aria-label="Weite Karten"></fieldset>
     <fieldset id="mDiff"><legend>Stärke des Gegners</legend>
       <label><input type="radio" name="diff" id="d0" value="0"><span>Leicht</span></label><label><input type="radio" name="diff" id="d1" value="1" checked><span>Mittel</span></label><label><input type="radio" name="diff" id="d2" value="2"><span>Schwer</span></label>
     </fieldset>
@@ -111,6 +112,7 @@
       <li><b>Dein Held</b> wählt bei jedem Aufstieg eine Verbesserung. Ab Stufe 5 beherrscht er eine große Fähigkeit: Der Tag ruft die Sonne, die Nacht löscht die Türme des Gegners.</li>
       <li><b>Der Steinhirsch</b> schläft in der Mitte der Karte. Greif ihn mit einer großen Truppe an. Wer ihn bezwingt, dem folgt er für 90 Sekunden.</li>
       <li><b>Zwei gegen zwei</b> hat jeder seinen Helden, sein Basislager und seine Truppen. Verbindet ihr eure Netze mit Türmen, teilt ihr die Essenz. Gewonnen ist erst, wenn beide Basislager der Gegner gefallen sind.</li>
+      <li><b>Die drei weiten Karten</b> haben eigene Bewohner: Wölfe, einen Drachen, Kraken oder einen Sandwurm. Wer sie besiegt, bekommt Essenz. Truhen, Goldhasen und Steintore gibt es dort auch zu entdecken.</li>
     </ul></details>
     <p id="mFoot">Beim gemeinsamen Spiel laufen die Daten verschlüsselt über einen kleinen Spielserver bei Cloudflare, der nichts davon speichert. <a href="../LIZENZEN.md" target="_blank" rel="noopener">Lizenzen</a></p>
   </div>
@@ -156,9 +158,12 @@
 <script src="../gemeinsam/camp.js"></script>
 <script src="../gemeinsam/saga.js"></script>
 <script src="../gemeinsam/saga2.js"></script>
+<script src="../gemeinsam/weite.js"></script>
 <script src="sim.js"></script>
+<script src="../gemeinsam/wild.js"></script>
 <script src="../gemeinsam/ai.js"></script>
 <script src="art.js"></script>
+<script src="wild-art.js"></script>
 <script src="../gemeinsam/sound.js"></script>
 <script src="../gemeinsam/tunes.js"></script>
 <script src="report.js"></script>

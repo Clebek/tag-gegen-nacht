@@ -15,6 +15,10 @@ Echtzeit-Strategiespiel im Browser, für Touch und Maus. Licht schadet der Nacht
 
 Es gibt keinen Bauschritt. Zum Ausprobieren auf dem eigenen Rechner genügt ein einfacher Webserver, etwa `python3 -m http.server`.
 
+## Weite Karten
+
+Drachenhorst, Dünenmeer und Krakensee sind gut doppelt so groß wie die übrigen Karten und haben eigene Bewohner. Die Karten stehen in `gemeinsam/weite.js`, die Regeln der Bewohner in `gemeinsam/wild.js`, ihre Bilder in `spiel/wild-art.js`. Jede dieser Karten hat zwei Startplätze je Seite (`starts`). Die realistischen Fassungen laden sie nicht.
+
 ## Zu zweit
 
 Einer eröffnet die Partie und schickt den Link. Ein Konto braucht niemand. Beide Browser verbinden sich über `gemeinsam/verbindung.js` mit einem kleinen eigenen Server bei Cloudflare, der die Nachrichten zwischen ihnen weiterreicht. Er kennt keine Spielregeln und speichert nichts. Die Regeln rechnet der Browser dessen, der die Partie eröffnet hat (`gemeinsam/net.js`).
