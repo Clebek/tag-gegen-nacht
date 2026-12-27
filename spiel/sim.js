@@ -66,6 +66,7 @@ const EASE = [
   { inc: 1.2, plus: 1, dmg: 1, sky: 1, xp: 1, army: 26, camps: 9, think: .6, first: 0, wave: 6, up: true },
   { inc: 1.15, plus: 1.15, dmg: 1, sky: 1, xp: 1, army: 26, camps: 9, think: 1, first: 100, wave: 7, up: true }   // Duell: für beide Seiten dieselben Werte
 ];
+const easeNow = () => rise() || EASE[G.diff];   // für dmg, sky und plus: in der zweiten Hälfte der Kampagne gilt RISE (saga.js)
 const UPCOST = [90, 150, 220], TELE = 4, RESERVE = 10;
 
 let stage = null;                    // Regie für Vorspann und Schlussszene: {sun, wave: {x, y, r, s}, split}
@@ -109,7 +110,7 @@ function adopt(g) {                  // Spielstand übernehmen, auch aus der ers
 }
 function initHero(e) { e.xp ??= 0; e.lv ??= 1; e.pend ??= 0; e.pk ??= {}; e.offer ??= null; if (e.ab) e.ab[3] ??= 0; }
 function add(k, s, x, y, b) {
-  const m = k === 'hero' ? 1 : 1 + .2 * G.lvl[lvlAt(s, b)], hp = Math.round(DEF[k].hp * m);
+  const u = s === 1 && k !== 'corvin' && rise(), m = k === 'hero' ? 1 : (1 + .2 * G.lvl[lvlAt(s, b)]) * (u ? u.tough : 1), hp = Math.round(DEF[k].hp * m);
   const e = { id: G.nid++, k, s, x, y, hp, mx: hp, cd: 0, o: null, tg: 0, scan: 0, f: s ? -1 : 1, hit: -99 }; if (b) e.b = 1;
   if (k === 'hero') { e.bq = []; e.ab = [0, 0, 0, 0]; initHero(e); }
   G.ents.push(e); byId.set(e.id, e); return e;
@@ -212,7 +213,7 @@ function network(dt) {
   for (const z of G.zones) auras.push({ s: z.s, x: z.x, y: z.y, r: z.r, p: z.p });
 }
 function flow(c, n, dt) {
-  const camps = c.filter(isC), s = c[0].s, mult = s !== G.me ? EASE[G.diff].inc : EASE[G.diff].plus;
+  const camps = c.filter(isC), s = c[0].s, mult = s !== G.me ? EASE[G.diff].inc : easeNow().plus;
   let rate = 0, use = 0;
   for (const e of c) {
     use += DEF[e.k].up + (TOWUP[e.up] ? TOWUP[e.up].up : 0);
@@ -360,7 +361,7 @@ function hurt(e, d, by) {
   if (!live(e) || G.over !== null || (e.k === 'titan' && by === e.s) || (WILD[e.k] && !wildOpen(e))) return;
   if (shielded(e)) return emit('shield', e);
   if (G.guest) { e.hp = Math.max(1, e.hp - d); e.hit = G.t; emit('hit', { e }); return; }   // Verluste meldet nur der Gastgeber
-  if (by === 1 - G.me && e.s === G.me) d *= EASE[G.diff].dmg;
+  if (by === 1 - G.me && e.s === G.me) d *= easeNow().dmg;
   if (by === 2 && MAP.big && e.s === G.me) d *= EASE[G.diff].dmg;
   const R = G.rec; if (R && by < 2 && by !== e.s) R.dmg[by] += Math.min(d, e.hp);
   e.hp -= d; e.hit = G.t; emit('hit', { e }); if (e.k === 'titan' || e.k === 'dragon') { if (e.k === 'dragon' && !(e.awake > G.t)) emit('roar', { x: e.x, y: e.y, s: 2 }); e.awake = G.t + 9; }
@@ -492,7 +493,7 @@ function stepStruct(e, dt) {
 function stepUnit(e, dt) {
   const hero = e.k === 'hero', c = e.nu ? e.s ? 0 : .5 : comfort(e); e.c = c;
   if (e.k === 'titan') { /* Stein kennt weder Tag noch Nacht */ }
-  else if (c < -.3) { const was = e.hp; e.hp -= (hero ? 5 : 4) * (1 + 2 * Math.max(0, -c - 2)) * (1 - .4 * pk(e, 'skin')) * (e.s === G.me ? EASE[G.diff].sky : 1) * (G.sh >= 4 && !e.s ? .5 : 1) * dt; if (G.rec) G.rec.sky[e.s] += was - Math.max(0, e.hp); if (e.hp <= 0) { e.hp = .001; hurt(e, 9, 1 - e.s); return; } }
+  else if (c < -.3) { const was = e.hp; e.hp -= (hero ? 5 : 4) * (1 + 2 * Math.max(0, -c - 2)) * (1 - .4 * pk(e, 'skin')) * (e.s === G.me ? easeNow().sky : 1) * (G.sh >= 4 && !e.s ? .5 : 1) * dt; if (G.rec) G.rec.sky[e.s] += was - Math.max(0, e.hp); if (e.hp <= 0) { e.hp = .001; hurt(e, 9, 1 - e.s); return; } }
   else if (c > .3 && G.t - e.hit > 4) e.hp = Math.min(e.mx, e.hp + (hero ? 6 : 1.5) * (c > 1.3 ? 1.6 : 1) * dt);
   if (hero) {
     e.ab = e.ab.map(v => Math.max(0, v - dt));

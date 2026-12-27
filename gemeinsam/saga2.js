@@ -35,7 +35,7 @@ MISSIONS.push(
     setup() { band(0, 440, 1400, [B, A, B, A, B, A]); Object.assign(G.sg, { crk: [], holes: [] }); G.sg.pts = [[1290, 900], [1760, 520], [1790, 1190], [2270, 800]].map(p => pt('signal', ...p, 8)); G.sg.pts.push(pt('sign', 2690, 330, 4, { lock: 'signal' }));
       band(1, 1340, 860, [B, A, B]); band(1, 1800, 480, [B, B, A, A]); band(1, 1830, 1150, [B, A, B, A]); band(1, 2310, 760, [R, A, B, A]); band(1, 2660, 420, [R, B, A, B, A, K]); },
     waves: { first: 75, every: 48, n: 99, at: [[1600, 1640], [1250, 180], [2350, 1560]], mk: i => [B, A, B, K, A, B, R].slice(0, Math.min(6, 2 + (i * .5 | 0))) },
-    wake(p) { if (p.k !== 'signal') return; glowZone(p.x, p.y, 270); const n = G.sg.pts.filter(q => q.k === 'signal' && q.done).length; chat(n % 2 ? 'tilo' : 'aurel', ['', 'Es brennt! Und das Eis hält. Noch.', 'Zwei Feuer. Man sieht schon das andere Ufer.', 'Nur noch eines! Bleibt auseinander.', 'Alle vier brennen. Dort im Nordosten steht ein Stein!'][n]); },
+    wake(p) { if (p.k !== 'signal') return; glowZone(p.x, p.y, 270); const n = G.sg.pts.filter(q => q.k === 'signal' && q.done).length; if (n > 1) band(1, ...[[2350, 1560], [1250, 180], [2690, 330]][n - 2], [B, A, B, A].slice(0, n), { w: 1 }); chat(n % 2 ? 'tilo' : 'aurel', ['', 'Es brennt! Und das Eis hält. Noch.', 'Zwei Feuer. Man sieht schon das andere Ufer.', 'Nur noch eines! Bleibt auseinander.', 'Alle vier brennen. Dort im Nordosten steht ein Stein!'][n]); },
     tick: iceTick,
     goal() { const n = G.sg.pts.filter(q => q.done).length; return [n, 5, n < 4 ? `Signalfeuer entzündet: ${n} von 4` : 'Geh zum Stein im Nordosten', true]; } },
   { saga: 6, name: 'Der Wald ohne Wiederkehr', map: MAP1 + 1, me: 0, diff: 0, day: 0, sh: 3, shard: 4, wave: true, pace: true,
