@@ -284,7 +284,7 @@ function drawMini() {
 /* ---------- Spielfeld zeichnen ---------- */
 function bar(e, y, w) { cx.fillStyle = 'rgba(30,10,44,.75)'; cx.fillRect(e.x - w / 2 - 1.5, y - 1.5, w + 3, 7); cx.fillStyle = e.gd ? '#ff6a3a' : tint(e); cx.fillRect(e.x - w / 2, y, w * clamp(e.hp / e.mx, 0, 1), 4); }
 function tag(e) {                    // Teamspiel: Name am Helden und am Basislager
-  const p = plr(e), base = e.k === 'base', y = e.y + (base ? 92 : 27); cx.font = '800 16px "Alegreya Sans", sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 4; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(34,14,52,.85)';
+  const p = plr(e), base = e.k === 'base', y = e.y + (base ? 92 : 27); cx.font = '800 19px "Alegreya Sans", sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 4; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(34,14,52,.85)';
   const n = p === PL ? 'Du' : fin(NET.plan[p]) ? 'Computer' : NET.who(p); cx.strokeText(n, e.x, y); cx.fillStyle = TINT[p]; cx.fillText(n, e.x, y);
 }
 function ring(x, y, r, c, w = 2) { cx.beginPath(); cx.ellipse(x, y, r, r * .5, 0, 0, 7); cx.strokeStyle = c; cx.lineWidth = w; cx.stroke(); }
@@ -790,7 +790,7 @@ function seatsPage() {               // Warteraum zu viert
   $('dLv').hidden = !h || !free; $('dGo').hidden = !h; txt($('dGo'), free ? `Starten, Computer übernimmt ${free === 1 ? 'einen Platz' : free + ' Plätze'}` : 'Partie starten'); document.querySelectorAll('[name=lv]').forEach(i => { i.checked = +i.value === NET.set.lv; });
   const key = JSON.stringify([NET.plan, NET.mine]); if (key === seatKey) return; seatKey = key;
   $('dSeats').replaceChildren(...[0, 1].flatMap(s => { const q = document.createElement('h3'); q.textContent = SIDE[s]; return [q, ...[s, s + 2].map(p => {
-    const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('span'), e = NET.plan[p] === 0; b.style.setProperty('--c', TINT[p]); b.className = e ? 'free' : ''; b.disabled = !e; b.dataset.p = p;
+    const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('span'), e = NET.plan[p] === 0; b.style.setProperty('--c', TINT[p]); b.className = e ? 'free' : ''; b.disabled = !e; b.dataset.seat = p;
     n.textContent = p === NET.mine ? 'Du' : e ? 'Frei' : Array.isArray(NET.plan[p]) && NET.plan[p][1] || 'Mitspieler'; d.textContent = p === NET.mine ? 'dein Platz' : e ? 'hierher wechseln' : 'ist da'; b.append(n, d); b.onclick = () => NET.sit(p); return b; })]; }));
 }
 function duelPage() {
