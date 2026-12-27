@@ -28,14 +28,14 @@ const CMD = {
 };
 
 /* ---------- Spielstand packen und auspacken ---------- */
-const KIND = ['hero', 'blade', 'archer', 'breaker', 'rider', 'titan', 'guard', 'base', 'camp', 'tower'], ORD = ['', 'move', 'go', 'atk'], PK = Object.keys(PERKS), UPK = ['', 'far', 'bright', 'stage'], TRAIN = ['blade', 'archer', 'breaker', 'rider'];
+const KIND = ['hero', 'blade', 'archer', 'breaker', 'rider', 'titan', 'guard', 'base', 'camp', 'tower', 'wolf', 'dragon', 'kraken', 'worm', 'chest', 'hare'], WILDK = KIND.slice(10), ORD = ['', 'move', 'go', 'atk'], PK = Object.keys(PERKS), UPK = ['', 'far', 'bright', 'stage'], TRAIN = ['blade', 'archer', 'breaker', 'rider'];
 const r0 = v => Math.round(v), r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 function pack(e) {
   const a = [e.id, KIND.indexOf(e.k), e.s, r0(e.x), r0(e.y), Math.max(1, r0(e.hp)), e.mx];
   if (isS(e)) { a.push(r2(e.prog), +!!e.on, e.src, r1(e.store), st(e), UPK.indexOf(e.up || ''), UPK.indexOf(e.upk || ''), r1(e.upt || 0), e.mute > G.t ? r1(e.mute) : 0); for (const q of e.q) a.push(TRAIN.indexOf(q.k), r1(q.t)); return a; }
   const o = e.o; a.push(e.rk || 0, e.tg || 0, o ? ORD.indexOf(o.t) : 0, o ? (o.t === 'atk' ? o.id : r0(o.x)) : 0, o && o.t !== 'atk' ? r0(o.y) : 0);
   if (e.k === 'hero') a.push([+!!e.dead, r1(e.rt || 0), r1(e.xp), e.lv, e.pend, e.offer ? e.offer.map(k => PK.indexOf(k)) : 0, PK.map(k => pk(e, k)), e.ab.map(r1), e.bq.flatMap(b => [+(b.k === 'camp'), r0(b.x), r0(b.y), b.src])]);
-  else if (e.k === 'titan' || e.k === 'guard') a.push([r0(e.hx || 0), r0(e.hy || 0), r1(e.awake || 0), r1(e.till || 0)]);
+  else if (e.k === 'titan' || e.k === 'guard' || WILDK.includes(e.k)) a.push([r0(e.hx || 0), r0(e.hy || 0), r1(e.awake || 0), r1(e.till || 0)]);
   return a;
 }
 function unpack(a, quiet, busy) {    // eine Zeile übernehmen. busy: eigene Befehle sind noch unterwegs, deren Wirkung stehen lassen
@@ -77,7 +77,7 @@ function plainData(v, d = 0) {       // fremde Statistik: nur Zahlen und kurze K
 
 /* ---------- Verbindung ---------- */
 const NET = (() => {
-  const LIMIT = 3850, ECHO = ['cast', 'tele', 'caught', 'tamed', 'leave', 'nobuild', 'star'];   // Ereignisse, die der Gast nicht selbst erkennt
+  const LIMIT = 3850, ECHO = ['cast', 'tele', 'caught', 'tamed', 'leave', 'nobuild', 'star', 'prize', 'quake', 'roar', 'wormup'];   // Ereignisse, die der Gast nicht selbst erkennt
   let lobby = null, user = null, state = 'load', room = null, viaLobby = false, seat = null, code = '', phase = '', ui = {};   // seat: 'h' oder 'g', phase: '', 'wait', 'play', 'over'
   let set = null, foe = null, foeBy = null, foeP = {}, foeAt = 0, rtt = 0, off1 = null, names = {};
   // Gastgeber
@@ -97,7 +97,7 @@ const NET = (() => {
     lobby.onPeers(c => { for (const p of c.peers) learn(p.by); if (seat === 'h' && !viaLobby && phase && !here()) { const g = c.peers.find(p => p.presence.r === 'g' && p.presence.code === code); if (g) toLobby(); } if (viaLobby) onPeers(c); changed(); }, () => { state = 'none'; changed(); });
     lobby.onConnection(on => { state = on ? 'on' : state === 'load' ? 'load' : 'off'; changed(); }, () => {});
   }
-  const games = () => !lobby ? [] : lobby.peers().filter(p => !p.sameTab && p.presence.open && typeof p.presence.open.code === 'string' && /^[A-Z]{4}$/.test(p.presence.open.code)).map(p => ({ code: p.presence.open.code, map: [0, 1, 2].includes(p.presence.open.map) ? p.presence.open.map : 0, side: p.presence.open.side ? 1 : 0, run: !!p.presence.open.run, lob: !!p.presence.open.lob, name: nameOf(p.by), self: p.isMe }));
+  const games = () => !lobby ? [] : lobby.peers().filter(p => !p.sameTab && p.presence.open && typeof p.presence.open.code === 'string' && /^[A-Z]{4}$/.test(p.presence.open.code)).map(p => ({ code: p.presence.open.code, map: playable(p.presence.open.map) ? p.presence.open.map : 0, side: p.presence.open.side ? 1 : 0, run: !!p.presence.open.run, lob: !!p.presence.open.lob, name: nameOf(p.by), self: p.isMe }));
   const advert = on => lobby && quietly(lobby.presence({ open: on ? { code, map: set.map, side: 1 - set.side, run: +(phase === 'play'), lob: +viaLobby } : null }));
   function toLobby() { if (room && !viaLobby && room.leave) quietly(room.leave()); room = lobby; viaLobby = true; if (seat === 'h') { hello(); advert(true); } }
   async function enter(direct) {       // eigener Raum je Partie. Wo das nicht erlaubt ist, geht es über den gemeinsamen Raum
@@ -133,7 +133,7 @@ const NET = (() => {
     }
     const h = others.find(p => p.presence.r === 'h'); if (!h) { if (foe) foe = null; return; }
     const P = h.presence, fresh = P !== foeP; if (foe !== h.peer) evSeen = -1; foe = h.peer; foeBy = h.by; learn(h.by); if (!fresh) return; foeP = P; const g = P.g;
-    if (g && fin(g.n) && [0, 1, 2].includes(g.map) && fin(g.seed) && (!set || g.n !== set.n)) { set = { n: g.n, map: g.map, side: g.side ? 1 : 0, seed: g.seed }; q = []; cov = 0; ready = false; hold = ['sync']; parts = []; evSeen = -1; wants = false; phase = 'play'; ui.begin(set, 1 - set.side, true); say({ rdy: 0, c: q, again: null }); changed(); }
+    if (g && fin(g.n) && playable(g.map) && fin(g.seed) && (!set || g.n !== set.n)) { set = { n: g.n, map: g.map, side: g.side ? 1 : 0, seed: g.seed }; q = []; cov = 0; ready = false; hold = ['sync']; parts = []; evSeen = -1; wants = false; phase = 'play'; ui.begin(set, 1 - set.side, true); say({ rdy: 0, c: q, again: null }); changed(); }
     const s = P.s; if (!s || typeof s !== 'object' || !set || !g || g.n !== set.n) return; const id = me(); if (id && s.to && s.to !== id.peer) { if (hold && hold[0] === 'sync' && now() - heard > 4000) { hold = ['full']; } return; }
     heard = now(); take(s);
   }
@@ -155,7 +155,7 @@ const NET = (() => {
     const s = { t: r2(G.t), to: foe, ack, hb: foeP.hb || 0, h: hold, f: 0, u: 0 };
     if (phase === 'over') { s.o = [G.over, G.why === 'give' ? 1 : 0]; if (!rec) { rec = []; const j = JSON.stringify({ rec: G.rec, lost: G.lost, kills: G.kills, lvl: G.lvl }); for (let i = 0; i < j.length; i += 2300) rec.push(j.slice(i, i + 2300)); } s.p = [reci, rec.length, rec[reci]]; reci = (reci + 1) % rec.length; return say({ s, g: set }); }
     evs = evs.filter(e => e[1] > G.t - 3).slice(-12);
-    Object.assign(s, { l: G.lvl, z: G.zones.map(z => [z.s, r0(z.x), r0(z.y), r0(z.r), r1(z.end)]), q: G.star ? [r0(G.star.x), r0(G.star.y), r1(G.star.born), r1(G.star.end)] : 0, n: G.zen ? [r1(G.zen.a), r1(G.zen.b)] : 0, e: evs, x: [] });
+    Object.assign(s, { l: G.lvl, z: G.zones.map(z => [z.s, r0(z.x), r0(z.y), r0(z.r), r1(z.end)]), q: G.star ? [r0(G.star.x), r0(G.star.y), r1(G.star.born), r1(G.star.end)] : 0, b: G.boon ? G.boon.map(r1) : 0, n: G.zen ? [r1(G.zen.a), r1(G.zen.b)] : 0, e: evs, x: [] });
     let i = fid ? G.ents.findIndex(e => e.id >= fid) : 0; if (i < 0) { i = 0; fid = 0; } s.f = fid; let room0 = LIMIT - size({ r: 'h', code, g: set, s, open: 1 }) - 90;
     for (; i < G.ents.length; i++) { const e = G.ents[i]; if (isS(e) && e.hp <= 0) continue; const a = pack(e), n = JSON.stringify(a).length + 1; if (n > room0) break; room0 -= n; s.x.push(a); }
     fid = s.u = i < G.ents.length ? G.ents[i].id : 0; say({ s, g: set });
@@ -175,10 +175,11 @@ const NET = (() => {
     if (Array.isArray(s.l) && !busy) G.lvl = [0, 1, 2].map(i => clamp(+s.l[i] || 0, 0, 3) | 0);
     if (Array.isArray(s.z) && !busy) G.zones = s.z.slice(0, 12).filter(z => Array.isArray(z) && z.every(fin)).map(z => ({ s: z[0] ? 1 : 0, x: z[1], y: z[2], r: clamp(z[3], 1, 600), end: z[4] }));
     G.star = Array.isArray(s.q) && s.q.every(fin) ? { x: s.q[0], y: s.q[1], born: s.q[2], end: s.q[3] } : null; G.zen = Array.isArray(s.n) && s.n.every(fin) ? { a: s.n[0], b: s.n[1] } : null;
+    if (Array.isArray(s.b) && s.b.length === 2 && s.b.every(fin)) G.boon = [s.b[0], s.b[1]];
     const seen = new Set(); for (const a of s.x) { if (Array.isArray(a)) seen.add(a[0]); unpack(a, quiet, busy); }
     const lo = +s.f || 0, hi = +s.u || Infinity; for (const e of G.ents) if (e.id >= lo && e.id < hi && !seen.has(e.id)) { e.gone = true; if (isS(e)) { G.net = 0; const w = G.rec && G.rec.st.find(w => w.i === e.id); if (w) w.b = G.t; } if (!quiet) emit('die', { x: e.x, y: e.y, s: e.s, k: e.k }); }
     if (G.ents.some(e => e.gone)) { G.ents = G.ents.filter(e => !e.gone); index(); }
-    if (Array.isArray(s.e)) for (const e of s.e) if (Array.isArray(e) && fin(e[0]) && e[0] > evSeen) { evSeen = e[0]; if (!quiet && ECHO.includes(e[2]) && e[3] && typeof e[3] === 'object') { const d = e[3], v = { s: d.s ? (d.s === 2 ? 2 : 1) : 0, x: +d.x || 0, y: +d.y || 0, r: clamp(+d.r || 0, 0, 900), i: clamp(d.i | 0, 0, 3), why: String(d.why || '').slice(0, 60) }; if (!((e[2] === 'cast' || e[2] === 'tele') && v.s === G.me)) emit(e[2], v); } }
+    if (Array.isArray(s.e)) for (const e of s.e) if (Array.isArray(e) && fin(e[0]) && e[0] > evSeen) { evSeen = e[0]; if (!quiet && ECHO.includes(e[2]) && e[3] && typeof e[3] === 'object') { const d = e[3], v = { s: d.s ? (d.s === 2 ? 2 : 1) : 0, x: +d.x || 0, y: +d.y || 0, r: clamp(+d.r || 0, 0, 900), i: clamp(d.i | 0, 0, e[2] === 'prize' ? 9 : 3), why: String(d.why || '').slice(0, 60) }; if (!((e[2] === 'cast' || e[2] === 'tele') && v.s === G.me)) emit(e[2], v); } }
     if (lo <= cov && !ready) { cov = Math.max(cov, hi); if (hi === Infinity) { ready = true; G.net = 0; network(0); ui.synced(); say({ rdy: 1 }); } }
   }
   /* vom Gastgeber mitgehört, damit der Gast es auch sieht und hört */

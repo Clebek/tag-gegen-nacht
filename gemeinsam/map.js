@@ -17,19 +17,23 @@ const MAPS = [
   { name: 'Wiese', old: true, sources: [[760, 430], [700, 1400], [1500, 260], [1500, 900], [1500, 1540], [2300, 400], [2240, 1370]] }
 ];
 MAPS[0].titan = MAPS[1].titan = [1500, 748]; MAPS[2].titan = [1500, 900];   // Schlafplatz des Steinhirschs
-const CELL = 30, GW = 100, GH = 60;
+const CELL = 30; let GW = 100, GH = 60;   // Zellen der geladenen Karte, große Karten bringen ihre eigene Größe mit (size)
 const GRASS = 0, RIVER = 1, WOOD = 2, GLOW = 3, ROCK = 4, LAKE = 5, BRIDGE = 6, ICE = 7;
 let MAP = null, SOURCES = [], terr = new Uint8Array(GW * GH), ice0 = new Uint8Array(GW * GH), fields = new Map();   // ice0: Zellen, die zum Eis gehören
 
-const turn = p => [3000 - p[0], 1800 - p[1], ...p.slice(2)];
+const playable = i => Number.isInteger(i) && i >= 0 && !!MAPS[i] && (i < 3 || !!MAPS[i].big);   // Karten für freies Spiel und Partien gegeneinander
+const turn = p => [GW * CELL - p[0], GH * CELL - p[1], ...p.slice(2)];
 const both2 = l => (l || []).flatMap(p => { const t = turn(p); return Math.hypot(t[0] - p[0], t[1] - p[1]) < 2 ? [p] : [p, t]; });
 const segDist = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y); };
 function loadMap(i) {
   const m = MAPS[i], both = m.solo ? l => l || [] : both2; fields.clear();
+  const [cw, ch] = m.size || [100, 60]; if (cw !== GW || ch !== GH) { GW = cw; GH = ch; terr = new Uint8Array(GW * GH); ice0 = new Uint8Array(GW * GH); } if (typeof sizeWorld === 'function') sizeWorld(GW * CELL, GH * CELL);
   MAP = { i, name: m.name, titan: m.titan, old: m.old, rock: both(m.rock), lake: both(m.lake), wood: both(m.wood), glow: both(m.glow), bridges: both(m.bridges), river: m.river ? smooth(m.solo ? m.river : [...m.river, ...m.river.slice(0, -1).reverse().map(turn)]) : null, guards: [],
-    home: m.home || [[330, 900], [2670, 900]], solo: m.solo, bog: m.bog || [], lava: m.lava, ice: m.ice || [], isle: m.isle || [], snow: m.snow, hue: m.hue, cols: m.cols, way: m.way || [], spots: m.spots || [], ways: [m.way, m.way2, m.way3].filter(Boolean) };
+    home: m.home || [[330, 900], [2670, 900]], solo: m.solo, bog: m.bog || [], lava: m.lava, ice: m.ice || [], isle: m.isle || [], snow: m.snow, hue: m.hue, cols: m.cols, way: m.way || [], spots: m.spots || [], ways: [m.way, m.way2, m.way3].filter(Boolean),
+    big: !!m.big, sand: m.sand, starts: m.starts ? [m.starts, m.starts.map(turn)] : null, den: m.den, lairs: both(m.lairs), chests: both(m.chests), trails: (m.trails || []).flatMap(g => [g, g.map(turn)]), roam: (m.roam || []).flatMap(l => [l, l.map(turn)]), gates: (m.gates || []).flatMap(g => [g, g.map(turn)]), worm: !!m.worm };
+  if (m.big) MAP.home = [m.home[0], turn(m.home[0])];
   SOURCES = m.old ? m.sources : both(m.sources);
-  if (!m.old) SOURCES.forEach((s, k) => { const j = m.sources.findIndex(q => (q[0] === s[0] && q[1] === s[1]) || (3000 - q[0] === s[0] && 1800 - q[1] === s[1])); MAP.guards[k] = m.guards[j]; });
+  if (!m.old) SOURCES.forEach((s, k) => { const j = m.sources.findIndex(q => (q[0] === s[0] && q[1] === s[1]) || (GW * CELL - q[0] === s[0] && GH * CELL - q[1] === s[1])); MAP.guards[k] = m.guards[j]; });
   const inside = (l, x, y) => l.some(e => ((x - e[0]) / e[2]) ** 2 + ((y - e[1]) / e[3]) ** 2 < 1);
   for (let j = 0; j < GH; j++) for (let k = 0; k < GW; k++) {
     const x = (k + .5) * CELL, y = (j + .5) * CELL; let t = GRASS;
@@ -43,6 +47,7 @@ function loadMap(i) {
     if (MAP.bridges.some(b => Math.abs(b[0] - x) < 85 && Math.abs(b[1] - y) < 34)) t = BRIDGE;
     if (SOURCES.some(s => Math.hypot(s[0] - x, (s[1] - y) * 1.3) < 115) || MAP.home.some(h => h && Math.hypot(h[0] - x, h[1] - y) < 230)) t = GRASS;
     if (m.titan && Math.hypot(m.titan[0] - x, (m.titan[1] - y) * 1.2) < 82) t = GRASS;
+    if (m.big && (MAP.starts.flat().some(h => Math.hypot(h[0] - x, h[1] - y) < 230) || MAP.gates.flat().some(g => Math.hypot(g[0] - x, g[1] - y) < 100) || MAP.chests.some(g => Math.hypot(g[0] - x, g[1] - y) < 60) || (m.den && Math.hypot(m.den[0] - x, (m.den[1] - y) * 1.2) < 150))) t = GRASS;
     terr[j * GW + k] = t; ice0[j * GW + k] = t === ICE ? 1 : 0;
   }
 }
@@ -84,9 +89,12 @@ function field(goal) {               // Entfernung jeder Zelle zum Ziel (Dijkstr
   if (fields.size > 60) fields.delete(fields.keys().next().value);
   fields.set(goal, f); return f;
 }
+function hub(x, y) {                 // große Karten: ferne Ziele zusammenfassen, damit ein Trupp nicht für jede Einheit einen eigenen Weg rechnet
+  const c = cellOf(x, y), a = Math.min(GW - 1, (c % GW >> 2) * 4 + 2), b = Math.min(GH - 1, ((c / GW | 0) >> 2) * 4 + 2), n = b * GW + a; return !wall(terr[n]) && clear(...mid(n), x, y) ? n : c;
+}
 function waypoint(x, y, tx, ty) {    // nächster Zwischenpunkt auf dem Weg zum Ziel
   if (clear(x, y, tx, ty)) return [tx, ty];
-  const f = field(cellOf(tx, ty)); let c = cellOf(x, y), best = null;
+  const f = field(MAP.big && Math.hypot(tx - x, ty - y) > 420 ? hub(tx, ty) : cellOf(tx, ty)); let c = cellOf(x, y), best = null;
   for (let k = 0; k < 9; k++) {
     const X = c % GW, Y = c / GW | 0; let n = c, v = f[c];
     for (const [i, j] of NB) { const a = X + i, b = Y + j; if (a < 0 || b < 0 || a >= GW || b >= GH) continue; if (i && j && (wall(terr[Y * GW + a]) || wall(terr[b * GW + X]))) continue; const q = f[b * GW + a]; if (q < v) { v = q; n = b * GW + a; } }

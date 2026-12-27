@@ -91,8 +91,9 @@ function ai(s, dt) {
   }
   // Sternschnuppe holen, Wächter der nächsten freien Quelle vertreiben
   if (G.star && live(h) && !m.flee && !h.bq.length && h.hp > h.mx * .6 && dist(h, G.star) < 1300) { if (!h.o) order([h], { t: 'go', x: G.star.x, y: G.star.y }); }
-  const stag = G.ents.find(e => e.k === 'titan' && e.s === 2);
-  if (stag && G.t > 200 && army.length >= 12 && good && left > (m.stag ? 6 : 24) && !foe.some(f => dist(f, stag) < 250)) {
+  const box = live(h) && !m.flee && !h.bq.length && !h.o && h.hp > h.mx * .6 && h.c > -.3 && G.ents.find(e => e.k === 'chest' && dist(e, h) < 750); if (box) order([h], { t: 'go', x: box.x, y: box.y });
+  const stag = G.ents.find(e => (e.k === 'titan' || e.k === 'dragon') && e.s === 2);
+  if (stag && G.t > 200 && army.length >= (stag.k === 'dragon' ? 18 : 12) && good && left > (m.stag ? 6 : 24) && !foe.some(f => dist(f, stag) < 250)) {
     m.stag = true; order([...army.filter(e => !(e.o && e.o.t === 'atk')), ...(live(h) && !m.flee && !h.bq.length && !(h.o && h.o.t === 'atk') ? [h] : [])], { t: 'atk', id: stag.id }); return;
   }
   m.stag = false;

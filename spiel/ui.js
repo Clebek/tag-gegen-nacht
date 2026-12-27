@@ -7,7 +7,7 @@ const own = (d, n) => ME ? n : d;    // Text je Seite
 const HOME = { get 0() { return isSaga() ? 'Morgenwacht' : 'Heliodor'; }, get 1() { return isSaga() ? 'Nacht' : 'Nyxgard'; } };   // Namen der beiden Basislager
 const NAMES = { get base() { return HOME[ME]; }, camp: 'Lager', tower: 'Turm' };
 const UNITS = { blade: [['Sonnenklinge', 'Nachtklinge'], 'Nahkampf'], archer: [['Strahlschütze', 'Schattenschütze'], 'Fernkampf'], breaker: [['Morgenbrecher', 'Mondbrecher'], 'gegen Gebäude'], rider: [['Sonnenreiter', 'Nachtmahr'], 'schnell, stark'] };
-const art = e => { if (e.bk) return 'beacon' + +!!e.on; const n = (e.k === 'nyra' || e.k === 'corvin' ? 'hero' : e.k) + (e.sk ?? e.s) + (isC(e) && st(e) ? '_' + st(e) : ''); return e.gd ? gild(n) : n; };   // Bild passend zur Ausbaustufe
+const art = e => { if (WILD[e.k]) return wildArt(e); if (e.bk) return 'beacon' + +!!e.on; const n = (e.k === 'nyra' || e.k === 'corvin' ? 'hero' : e.k) + (e.sk ?? e.s) + (isC(e) && st(e) ? '_' + st(e) : ''); return e.gd ? gild(n) : n; };   // Bild passend zur Ausbaustufe
 let vw = 1, vh = 1, dpr = 1, cam = { x: 450, y: 900, z: .7 }, follow = true, paused = true, started = false;
 let sel = 'hero', group = [], picked = 0, build = null, ghost = null, tele = 0, box = null, fx = [], pings = [], alarm = -99, clock = 0;
 
@@ -46,11 +46,17 @@ emit = (k, d) => {
   if (k === 'tamed') { if (d.s === ME && G.mi === 3) setTimeout(() => toast('Der Schild um Nyxgard ist zerbrochen'), 2400); toast(d.s === ME ? G.mi === 3 ? 'Der Steinhirsch folgt dir jetzt dauerhaft' : 'Der Steinhirsch folgt dir für 90 Sekunden' : 'Der Steinhirsch folgt deinem Gegner!'); pings.push({ x: d.x, y: d.y, l: 6 }); burst(d.x, d.y - 40, d.s, 50, 260); snd('tamed', 90, 360, 1.2, 'sawtooth', .07); return; }
   if (k === 'cast' && d.i === 3) { toast(d.s === ME ? own('Zenit! Die Sonne steht am Himmel.', 'Die Türme des Tages erlöschen.') : own('Der Nachtheld löscht deine Türme!', 'Der Tagheld ruft die Sonne!')); snd('ult', d.s ? 500 : 200, d.s ? 60 : 1200, 1.4, 'sine', .12); }
   if (k === 'nobuild') { if (d.s === ME) toast(d.why); return; }
+  if (k === 'prize') { setTimeout(() => toast(PRIZES[d.i][d.s === ME ? 0 : 1], d.i === 4 ? 4500 : 2600), 60); burst(d.x, d.y - 10, 0, 26, 190); if (d.i === 4) pings.push({ x: d.x, y: d.y, l: 5 }); snd('prize', d.s === ME ? 620 : 420, d.s === ME ? 1300 : 300, .5, 'triangle', .07); return; }
+  if (k === 'quake') { fx.push({ t: 'quake', x: d.x, y: d.y, s: 0, l: WORM.warn, a: WORM.warn, r: d.r || WORM.r }); if (G.ents.some(e => e.s === ME && !isS(e) && live(e) && Math.hypot(e.x - d.x, e.y - d.y) < 260)) { toast('Der Boden bebt! Lauf aus dem roten Kreis.'); pings.push({ x: d.x, y: d.y, l: 3.5 }); snd('quake', 60, 38, 1.6, 'sawtooth', .1); } return; }
+  if (k === 'roar') { if (seen(d)) { fx.push({ t: 'ring', x: d.x, y: d.y - 30, s: 0, l: .8, a: .8, r: 200 }); toast(d.i ? 'Ein Kraken taucht auf! Bleib vom Ufer weg oder beschieße ihn.' : 'Der Drache erwacht!'); snd('roar', d.i ? 70 : 150, d.i ? 180 : 45, 1.1, 'sawtooth', .11); } return; }
+  if (k === 'wormup') { if (seen(d)) { burst(d.x, d.y, 0, 34, 230); fx.push({ t: 'ring', x: d.x, y: d.y, s: 2, l: .6, a: .6, r: 110 }); snd('worm', d.i ? 120 : 50, d.i ? 40 : 140, .7, 'sawtooth', .11); } return; }
   if (k === 'site') { if (d.s === ME) snd('site', 200, 120, .15, 'square', .04); return; }
   if (!seen(at)) return;
   if (k === 'slash') { fx.push({ t: 'cut', x: d.x, y: d.y, s: d.s, l: .16, a: .16, r: Math.random() * 6 }); snd('cut', 520, 180, .07, 'sawtooth', .02); }
   if (k === 'spark') { burst(d.x, d.y, d.s, 3, 60); snd('shot', d.s ? 380 : 760, d.s ? 200 : 420, .08, 'triangle', .03); }
   if (k === 'die') { burst(d.x, d.y - 14, d.s, isS(d) ? 34 : 10, isS(d) ? 190 : 90); if (isS(d)) snd('boom', 130, 35, .6, 'sawtooth', .09); }
+  if (k === 'fire') { fx.push({ t: 'fire', x: d.x, y: d.y - 12, fx: d.fx, fy: d.fy - 40, s: 0, l: .75, a: .75, r: d.r }); snd('fire', 420, 70, .6, 'sawtooth', .07); }
+  if (k === 'slam') { fx.push({ t: 'slam', x: d.x, y: d.y, s: 1, l: .7, a: .7, r: d.r }); snd('slam', 160, 45, .4, 'sine', .11); }
   if (k === 'stomp') { fx.push({ t: 'ring', x: d.x, y: d.y, s: d.s, l: .5, a: .5, r: 80 }); burst(d.x, d.y, 2, 12, 150); snd('stomp', 90, 35, .35, 'sine', .12); }
   if (k === 'heal') fx.push({ t: 'ring', x: d.x, y: d.y, s: d.s, l: .6, a: .6, r: 30 });
   if (k === 'tele') { fx.push({ t: 'beam', x: d.x, y: d.y, s: d.s, l: .8, a: .8 }); snd('tele', 300, 1200, .4, 'sine', .06); }
@@ -59,10 +65,14 @@ emit = (k, d) => {
   if (k === 'built' || k === 'born') { fx.push({ t: 'ring', x: at.x, y: at.y, s: at.s, l: .5, a: .5, r: k === 'built' ? 90 : 24 }); if (at.s === ME) snd(k, 440, 660, .16, 'sine', .05); }
 };
 
+// Text für Belohnungen: [selbst bekommen, der Gegner hat sie bekommen]
+const PRIZES = [['Truhe: +70 Essenz', 'Dein Gegner hat eine Truhe gefunden'], ['Truhe: +60 Erfahrung für deinen Helden', 'Dein Gegner hat eine Truhe gefunden'], ['Truhe: Alle deine Einheiten sind geheilt', 'Dein Gegner hat eine Truhe gefunden'], ['Truhe: Drei Söldner schließen sich dir an', 'Dein Gegner hat eine Truhe gefunden'],
+  ['Der Drache ist besiegt! +150 Essenz, deine Truppen schlagen 90 Sekunden lang stärker zu.', 'Dein Gegner hat den Drachen besiegt! Seine Truppen sind 90 Sekunden lang stärker.'], ['Kraken besiegt: +100 Essenz', 'Dein Gegner hat einen Kraken besiegt'], ['Sandwurm besiegt: +80 Essenz', 'Dein Gegner hat den Sandwurm besiegt'], ['Wolfsrudel besiegt: +45 Essenz', 'Dein Gegner hat ein Wolfsrudel besiegt'], ['Goldhase gefangen: +60 Essenz', 'Dein Gegner hat den Goldhasen gefangen']];
+
 /* ---------- Auswahl und Eingabe ---------- */
 const chosen = () => !G ? [] : sel === 'hero' ? [heroOf(ME)].filter(live) : sel === 'army' ? armyOf(ME) : sel === 'all' ? [...armyOf(ME), heroOf(ME)].filter(live) : (group = group.filter(i => live(byId.get(i)))).map(i => byId.get(i));
 const squadOf = () => sel === 'group' ? group : sel;
-function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), 2200); }
+function toast(t, ms = 2200) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), ms); }
 const say = r => { if (r) { toast(r); snd('no', 180, 140, .12, 'square', .03); } return !r; };
 function pick(s) { sel = s; sync(); }
 const world = (x, y) => ({ x: (x - vw / 2) / cam.z + cam.x, y: (y - vh / 2) / cam.z + cam.y });
@@ -92,7 +102,7 @@ function tap(p, right, touch) {
   if (!G || paused) return;
   if (build) { if (right) return mode(null); return place(p); }
   if (tele) { const c = hitAt(p, e => isC(e) && e.s === ME && e.id !== tele && e.prog >= 1); if (c) { if (say(NET.run('tele', tele, c.id))) { follow = false; cam.x = c.x; cam.y = c.y; } mode(null); } else { mode(null); toast('Teleport abgebrochen'); } return; }
-  const foe = hitAt(p, e => e.s !== ME); if (foe) return command(p, foe);
+  const foe = hitAt(p, e => e.s !== ME && !(e.k === 'kraken' && !wildSeen(e))); if (foe && foe.k === 'chest') return command({ x: foe.x, y: foe.y }); if (foe) return command(p, foe);
   if (!right) {
     const u = !chosen().length && hitAt(p, e => e.s === ME && !isS(e));
     if (u) return grab(u);
@@ -209,6 +219,7 @@ function goal() {
   if (armyOf(ME).length < 6 && G.t < 400) return `Tippe auf ${HOME[ME]}, dein Basislager, und bilde Truppen aus.`;
   if (G.t > 60 && G.t < 420 && !m.some(e => e.up || e.upk)) return 'Tippe auf einen Turm, um ' + own('sein Licht', 'seinen Schatten') + ' auszubauen.';
   if (G.t > 100 && G.t < 420 && !m.some(e => st(e) || e.upk === 'stage')) return 'Baue ' + HOME[ME] + ' aus für mehr Essenz oder ein Lager für stärkere Truppen.';
+  if (MAP.big && G.t > 60) { const n = f => G.ents.some(e => f(e) && dist(e, h) < 620), w = MAP.gates.some(g => g.some(p => Math.hypot(p[0] - h.x, p[1] - h.y) < 420)); if (n(e => e.k === 'dragon')) return 'Der Drache schläft auf seinem Hort. Greif ihn nur mit einer großen Truppe an.'; if (n(e => e.k === 'kraken')) return 'Hier lebt ein Kraken. Nur Schützen und dein Held erreichen ihn im Wasser.'; if (n(e => e.k === 'hare')) return 'Ein Goldhase! Fang ihn für 60 Essenz.'; if (n(e => e.k === 'chest')) return 'In der Nähe liegt eine Truhe. Geh hin, um sie zu öffnen.'; if (w && G.t < 600) return 'Tippe auf ein Steintor: Deine Auswahl geht hindurch und kommt beim anderen Tor heraus.'; }
   if (G.ents.some(e => e.k === 'guard') && G.t < 420) return 'Manche Quellen werden bewacht. Besiege die Wächter mit deiner Truppe.';
   if (G.t < 420) return 'Greife bei ' + own('Tag', 'Nacht') + ' an. Brecher reißen Gebäude am schnellsten nieder.';
   return '';
@@ -224,7 +235,7 @@ function sync() {
   txt($('lv'), h.lv); $('xp').style.width = h.lv >= MAXLVL ? '100%' : h.xp / xpFor(h.lv) * 100 + '%';
   for (const s of [0, 1]) { const q = baseOf(s); $('hp' + s).style.width = (q ? q.hp / q.mx * 100 : 0) + '%'; txt($('hn' + s), HOME[s]); $('hp' + s).parentNode.parentNode.hidden = !!G.sg && !q; }
   $('res').style.visibility = $('build').style.visibility = b ? '' : 'hidden';
-  const M = MISSIONS[G.mi], ti = G.ents.find(e => e.k === 'titan' && e.s < 2); $('task').hidden = !M && !ti; { const q = M && M.goal(), l = []; if (M) l.push(q[3] || G.mi === 5 || G.mi === 3 || (G.sg && q[0] === 4 && q[1] === 5 && G.sg.n === 1) ? q[2] : q[1] === 100 ? `${q[2]}: ${q[0]} % geschafft` : q[1] === 60 ? `Leuchtfeuer brennt: noch ${60 - q[0]} s halten` : `${q[2]}: ${q[0]} von ${q[1]}`); if (ti) l.push(`Steinhirsch ${ti.s === ME ? 'folgt dir' : 'folgt dem Gegner'}${ti.till > 1e8 ? '' : `, ${Math.ceil(ti.till - G.t)} s`}`); txt($('task'), l.join('. ')); }
+  const M = MISSIONS[G.mi], ti = G.ents.find(e => e.k === 'titan' && e.s < 2); const fire = [0, 1].find(s => G.boon && G.boon[s] > G.t); $('task').hidden = !M && !ti && fire === undefined; { const q = M && M.goal(), l = []; if (M) l.push(q[3] || G.mi === 5 || G.mi === 3 || (G.sg && q[0] === 4 && q[1] === 5 && G.sg.n === 1) ? q[2] : q[1] === 100 ? `${q[2]}: ${q[0]} % geschafft` : q[1] === 60 ? `Leuchtfeuer brennt: noch ${60 - q[0]} s halten` : `${q[2]}: ${q[0]} von ${q[1]}`); if (ti) l.push(`Steinhirsch ${ti.s === ME ? 'folgt dir' : 'folgt dem Gegner'}${ti.till > 1e8 ? '' : `, ${Math.ceil(ti.till - G.t)} s`}`); if (fire !== undefined) l.push(`Drachenfeuer ${fire === ME ? 'stärkt deine Truppen' : 'stärkt den Gegner'}, ${Math.ceil(G.boon[fire] - G.t)} s`); txt($('task'), l.join('. ')); }
   document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('act', x.dataset.s === sel));
   document.querySelectorAll('[data-b]').forEach(x => { x.classList.toggle('act', x.dataset.b === build); x.classList.toggle('off', x.dataset.b !== build && money < buildCost(x.dataset.b, h)); txt(x.querySelector('em'), buildCost(x.dataset.b, h)); });
   document.querySelectorAll('[data-a]').forEach(x => { const v = h.ab[x.dataset.a]; txt(x.querySelector('u'), +x.dataset.a === 3 && h.lv < 5 && !(G.sh >= 3) ? 'ab 5' : h.dead ? '–' : v > 0 ? Math.ceil(v) : ''); });
@@ -268,8 +279,8 @@ function drawMini() {
   const k = w / W; mx.save(); mx.scale(k, k);
   for (const a of auras) { mx.fillStyle = a.s ? 'rgba(60,20,130,.35)' : 'rgba(255,220,120,.3)'; mx.beginPath(); mx.arc(a.x, a.y, a.r, 0, 7); mx.fill(); }
   mx.lineWidth = 18; for (const [i, j] of G.links) { const a = byId.get(i), b = byId.get(j); if (a && b) line(mx, a.s ? '#a98bff' : '#ffc92e', 18, a.x, a.y, b.x, b.y); }
-  for (const s of SOURCES) oval(mx, '#8dff9a', s[0], s[1], 38);
-  for (const e of G.ents) if (live(e)) { if (isS(e)) { mx.fillStyle = e.gd ? '#ff6a3a' : e.s ? '#8f6bff' : '#ffc92e'; const r = e.k === 'base' ? 85 : e.k === 'camp' ? 56 : 28; mx.fillRect(e.x - r, e.y - r, r * 2, r * 2); } else oval(mx, e.gd ? '#ff8a5a' : e.s === 2 ? '#8fce5a' : e.s ? '#e3d6ff' : e.k === 'hero' ? '#e4512b' : '#fff3c4', e.x, e.y, e.k === 'hero' ? 45 : 24); }
+  for (const s of SOURCES) oval(mx, '#8dff9a', s[0], s[1], 38); for (const p of MAP.gates.flat()) { oval(mx, '#2c1238', p[0], p[1], 78); oval(mx, '#6fe0d0', p[0], p[1], 58); }
+  for (const e of G.ents) if (live(e)) { if (isS(e)) { mx.fillStyle = e.gd ? '#ff6a3a' : e.s ? '#8f6bff' : '#ffc92e'; const r = e.k === 'base' ? 85 : e.k === 'camp' ? 56 : 28; mx.fillRect(e.x - r, e.y - r, r * 2, r * 2); } else if (WILD[e.k] && e.k !== 'wolf') { const b = e.k !== 'chest' && e.k !== 'hare'; oval(mx, '#2c1238', e.x, e.y, b ? 86 : 50); oval(mx, { dragon: '#ff6a3a', kraken: '#e070a8', worm: '#c98f5c' }[e.k] || '#ffd95a', e.x, e.y, b ? 66 : 34); } else oval(mx, e.gd ? '#ff8a5a' : e.s === 2 ? '#8fce5a' : e.s ? '#e3d6ff' : e.k === 'hero' ? '#e4512b' : '#fff3c4', e.x, e.y, e.k === 'hero' ? 45 : 24); }
   if (G.sg) { for (const p of G.sg.pts) { if (p.k === 'fire' || p.k === 'city' || p.k === 'nyx') continue; oval(mx, '#2c1238', p.x, p.y, 74); sunDisc(mx, p.done ? '#8dff9a' : locked(p) ? '#a99ab8' : '#ffc92e', p.x, p.y, 52, 8); } const b = G.ents.find(e => e.bk); if (b) sunDisc(mx, b.on ? '#fff' : '#ff5a36', b.x, b.y, 80, 8); if (G.sg.creep) { mx.fillStyle = 'rgba(10,2,24,.8)'; mx.fillRect(0, 0, Math.max(0, G.sg.creep.x), H); } sagaMini(mx); }
   if (G.star) sunDisc(mx, '#fff', G.star.x, G.star.y, 75, 5);
   for (const e of G.ents) if (e.k === 'titan') oval(mx, e.s === 2 ? '#d8ff9a' : PAL[e.s].main, e.x, e.y, 62, 46);
@@ -312,6 +323,7 @@ function draw() {
   for (const d of decor) if (seen(d)) list.push(d);
   SOURCES.forEach((s, i) => { const q = { x: s[0], y: s[1] - 1, n: 'spring', s: 1, d: 1 }; if (seen(q) && !G.ents.some(e => e.src === i)) list.push(q); });
   for (const e of G.ents) if (live(e) && (seen(e) || (e.k === 'base' && seen({ x: e.x, y: e.y - 150 })))) list.push(e);
+  for (const p of MAP.gates.flat()) if (seen({ x: p[0], y: p[1] - 40 })) list.push({ d: 1, n: 'gate2', s: 1, x: p[0], y: p[1] });
   if (G.star) list.push({ star: 1, d: 1, n: 'star', x: G.star.x, y: G.star.y, s: 1 });
   if (G.sg) for (const p of G.sg.pts) if (seen(p) && !(p.k === 'shard' && p.done)) list.push({ pt: p, d: 1, n: 'pt', s: 1, x: p.x, y: p.y });
   if (cine && cine.fell) list.push({ fall: 1, d: 1, n: 'fall', s: 1, x: cine.x, y: cine.y });
@@ -364,20 +376,22 @@ function draw() {
   for (const e of list) if (!e.d && e.up === 'bright' && e.on) glow(e.s, e.x, e.y, 210, .3 + (calm ? 0 : Math.sin(clock * 3 + e.id) * .06));
   if (G.sg) for (const p of G.sg.pts) if (seen(p) && (p.done || p.k === 'fire' || p.k === 'gate' || p.k === 'shard') && !(cr && p.x < cr.x)) glow(0, p.x, p.y - (p.k === 'heart' ? 45 : 36), p.k === 'heart' || p.k === 'gate' ? 190 : 120, .55 + (calm ? 0 : Math.sin(clock * 4 + p.x) * .08));
   for (const e of list) if (e.k === 'base' && shielded(e)) { const q = calm ? 0 : Math.sin(clock * 2) * .05; cx.globalAlpha = 1; const g = cx.createRadialGradient(e.x, e.y - 70, 60, e.x, e.y - 70, 165); g.addColorStop(0, 'rgba(120,90,255,0)'); g.addColorStop(.8, `rgba(130,100,255,${.22 + q})`); g.addColorStop(1, `rgba(190,170,255,${.6 + q})`); cx.fillStyle = g; cx.beginPath(); cx.arc(e.x, e.y - 70, 165, 0, 7); cx.fill(); }
+  for (const p of MAP.gates.flat()) if (seen({ x: p[0], y: p[1] })) glow(2, p[0], p[1] - 52, 120, .4 + dark * .4 + (calm ? 0 : Math.sin(clock * 2.4 + p[0]) * .08));
+  for (const e of list) if (!e.d && (e.k === 'chest' || e.k === 'hare' || e.k === 'dragon')) glow(0, e.x, e.y - 18, e.k === 'dragon' ? 170 : 62, .25 + dark * .4);
   if (G.star) glow(0, G.star.x, G.star.y - 12, 90, .9);
   motes(dark, hw, hh, glow);
   for (const p of G.shots) if (seen(p)) glow(p.s, p.x, p.y, p.big ? 26 : 17, 1);
   cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
   for (const [i, j] of G.links) { const a = byId.get(i), b = byId.get(j); if (!a || !b || !a.on || !b.on || !(seen(a) || seen(b)) || (stage && !(live(a) && live(b) && !a.fade && !b.fade))) continue; const ay = a.y - (isC(a) ? 30 : 58), by = b.y - (isC(b) ? 30 : 58), m = (ay + by) / 2 + 26; for (let n = 0; n < 3; n++) { const t = ((calm ? 0 : clock * .35) + n / 3) % 1, u = 1 - t; oval(cx, a.s ? '#d9fff5' : '#fffdf0', u * u * a.x + 2 * u * t * (a.x + b.x) / 2 + t * t * b.x, u * u * ay + 2 * u * t * m + t * t * by, 4); } }
   for (const p of G.shots) if (seen(p)) { cx.save(); cx.translate(p.x, p.y); cx.rotate(p.a || 0); oval(cx, p.s ? '#d9fff5' : '#fffbe0', 0, 0, p.big ? 9 : 7, p.big ? 4 : 2.6); cx.restore(); }
-  if (!stage) for (const e of list) if (!e.d) {
+  if (!stage) for (const e of list) if (!e.d && !(e.k === 'kraken' && !wildSeen(e))) {
     if (!isS(e) && e.c < -.3 && !calm) { const t = (clock * 1.4 + e.id * .37) % 1; oval(cx, e.s ? '#ffe27a' : '#7a4bd6', e.x + Math.sin(e.id + clock * 3) * 8, e.y - 20 - t * 28, 4 * (1 - t) + 1); }
-    if (e.hp < e.mx - 1 || chosenIds.has(e.id) || e.id === picked) bar(e, e.y - (e.k === 'base' ? 222 : e.k === 'camp' ? 118 : e.k === 'tower' ? 112 : e.k === 'guard' ? 82 : e.k === 'titan' ? (e.s === 2 ? 98 : 185) : e.k === 'rider' ? 92 : e.k === 'corvin' ? 96 : e.k === 'hero' || e.k === 'nyra' ? 76 : 52), e.k === 'base' ? 130 : isC(e) ? 84 : e.k === 'tower' ? 44 : e.k === 'corvin' ? 90 : e.k === 'hero' || e.k === 'nyra' ? 46 : 28);
+    if (e.hp < e.mx - 1 || chosenIds.has(e.id) || e.id === picked) bar(e, e.y - (WILDBAR[e.k] || (e.k === 'base' ? 222 : e.k === 'camp' ? 118 : e.k === 'tower' ? 112 : e.k === 'guard' ? 82 : e.k === 'titan' ? (e.s === 2 ? 98 : 185) : e.k === 'rider' ? 92 : e.k === 'corvin' ? 96 : e.k === 'hero' || e.k === 'nyra' ? 76 : 52)), WILD[e.k] ? e.k === 'wolf' || e.k === 'hare' ? 28 : 110 : e.k === 'base' ? 130 : isC(e) ? 84 : e.k === 'tower' ? 44 : e.k === 'corvin' ? 90 : e.k === 'hero' || e.k === 'nyra' ? 46 : 28);
     if (isC(e) && e.s === ME && e.k === 'camp' && e.prog >= 1) { cx.fillStyle = 'rgba(30,10,44,.75)'; cx.fillRect(e.x - 43.5, e.y - 109, 87, 7); cx.fillStyle = '#8dff9a'; cx.fillRect(e.x - 42, e.y - 107.5, 84 * e.store / capOf(e), 4); }
     if (e.k === 'base') { cx.font = '600 30px "Grenze Gotisch", serif'; cx.textAlign = 'center'; cx.lineWidth = 6; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(34,14,52,.85)'; cx.strokeText(HOME[e.s], e.x, e.y + 72); cx.fillStyle = e.s ? '#e3d6ff' : '#fff3c4'; cx.fillText(HOME[e.s], e.x, e.y + 72); }
   }
   for (const f of fx) {
-    const q = f.l / f.a, c = PAL[f.s];
+    if (wildFx(cx, f, clock, calm)) continue; const q = f.l / f.a, c = PAL[f.s];
     if (f.t === 'dot') { cx.globalAlpha = q; oval(cx, f.r > 3.5 ? c.main : c.lite, f.x, f.y, f.r * q + .5); }
     else if (f.t === 'leaf') { cx.globalAlpha = Math.min(1, q * 2); oval(cx, f.x % 2 < 1 ? '#ee9340' : '#c25a30', f.x + Math.sin(q * 9) * 7, f.y, 3.4, 1.8, q * 8); }
     else if (f.t === 'cut') { cx.globalAlpha = q; cx.beginPath(); cx.arc(f.x, f.y, 14, f.r, f.r + 2); cx.strokeStyle = c.lite; cx.lineWidth = 4; cx.stroke(); }
@@ -407,7 +421,7 @@ const bl = document.createElement('canvas'), bx = bl.getContext('2d');
 function flora(e) {                  // Pflanzen folgen dem Leben an ihrer Stelle
   if (e.star) { const t = Math.min(1, (G.t - G.star.born) / 1.2), f = (1 - t) * 500; sunDisc(cx, '#fff3c4', e.x + f * .7, e.y - 14 - f, 15, 5); oval(cx, '#fff', e.x + f * .7, e.y - 14 - f, 7); return; }
   const n = e.n, one = (s, a, k = 1) => { if (a > .02) { cx.globalAlpha = Math.min(1, a); put(cx, s, e.x, e.y, 1, e.s * k); cx.globalAlpha = 1; } };
-  if (n === 'spring' || n === 'rock' || n === 'shard' || n === 'bone') { if (n !== 'bone') return one(n, 1); return one(n, 1 - lifeAt(e.x, e.y) * 1.6); }
+  if (n === 'spring' || n === 'rock' || n === 'shard' || n === 'gate2' || n === 'mesa' || n === 'bone') { if (n !== 'bone') return one(n, 1); return one(n, 1 - lifeAt(e.x, e.y) * 1.6); }
   const l = lifeAt(e.x, e.y);
   if (n.startsWith('tree')) {
     const i = n[4], sway = calm ? 0 : Math.sin(clock * 1.1 + e.x) * .012;
@@ -489,7 +503,7 @@ function store() { if (G && G.duel) return NET.save(); if (started && G && G.ove
 function saved() { try { const g = JSON.parse(localStorage.getItem(KEY)); return g && g.ents && g.over === null ? g : null; } catch { return null; } }
 let mapPic = document.createElement('canvas'), painted = -1;
 function show() {                    // Karte malen, wenn sie gewechselt hat
-  if (painted !== MAP.i) { paintWorld(); painted = MAP.i; mapPic.width = 400; mapPic.height = 240; const x = mapPic.getContext('2d'); x.drawImage(ground, 0, 0, 400, 240); for (const r of MAP.rock) oval(x, '#6a6068', r[0] / 7.5, r[1] / 7.5, r[2] / 7.5, r[3] / 7.5); } else lifeInit();
+  if (painted !== MAP.i) { paintWorld(); painted = MAP.i; mapPic.width = 400; mapPic.height = 240; const x = mapPic.getContext('2d'); x.drawImage(ground, 0, 0, 400, 240); for (const r of MAP.rock) oval(x, '#6a6068', r[0] / W * 400, r[1] / W * 400, r[2] / W * 400, r[3] / W * 400); } else lifeInit();
 }
 function load(g) { adopt(g); side(); show(); }
 function side() {                    // Bedienung an die eigene Seite anpassen
@@ -506,7 +520,7 @@ function menu() {
   const M = started && MISSIONS[G.mi]; txt($('mTitle'), started ? 'Pause' : 'Tag gegen Nacht'); txt($('mText'), M ? `${M.name}: ${M.task}` : INTRO); shelf();
 }
 function shelf() { txt($('mMusN'), vol > 0 ? 'aus' : TUNES[tune].n);                  // Auswahl unter dem Titel: freies Spiel oder Einführungskampagne
-  $('tDuel').classList.toggle('act', tab === 'duel'); $('duel').hidden = tab !== 'duel'; $('mBtns').hidden = tab === 'duel'; if (tab === 'duel') $('dSet').append($('mSide'), $('mMap')); else $('free').prepend($('mSide'), $('mMap')); duelPage();
+  $('tDuel').classList.toggle('act', tab === 'duel'); $('duel').hidden = tab !== 'duel'; $('mBtns').hidden = tab === 'duel'; if (tab === 'duel') $('dSet').append($('mSide'), $('mMap'), $('mBig')); else $('free').prepend($('mSide'), $('mMap'), $('mBig')); duelPage();
   $('tFree').classList.toggle('act', tab === 'free'); $('tCamp').classList.toggle('act', tab === 'camp'); $('free').hidden = tab !== 'free'; $('camp').hidden = tab !== 'camp';
   $('mList').innerHTML = MISSIONS.slice(0, SAGA0).map((m, i) => `<button data-m="${i}" class="${i === mis ? 'act' : ''}${i > done ? ' off' : ''}" ${i > done ? 'disabled' : ''}>${m.name}<small>${i < done ? 'geschafft' : i > done ? 'noch verschlossen' : m.me ? 'du spielst die Nacht' : 'bereit'}</small></button>`).join('');
   $('mList').querySelectorAll('button').forEach(b => b.onclick = () => { mis = +b.dataset.m; shelf(); });
@@ -770,7 +784,7 @@ function frame(now) {
 
 /* ---------- Zu zweit: Lobby im Menü und Hinweise während der Partie ---------- */
 const duel = () => started && !!G && !!G.duel && G.over === null && !!NET.seat;
-const SIDE = ['Tag', 'Nacht'], LAND = ['Flusstal', 'Gebirgspass', 'Seenland'];
+const SIDE = ['Tag', 'Nacht'], LAND = MAPS.map(m => m.name);
 let listed = '';
 function duelPage() {
   if ($('duel').hidden) return; const s = NET.state, seat = NET.seat, ph = NET.phase, on = s === 'on' || s === 'off';
@@ -823,7 +837,8 @@ const netUi = {
 };
 setInterval(() => { if (!$('menu').hidden) duelPage(); }, 1000);
 
-paintSprites(); icon();
+paintSprites(); paintWild(); icon();
+$('mBig').innerHTML = MAPS.map((m, i) => m.big ? `<label><input type="radio" name="map" id="k${i}" value="${i}"><span>${m.name}<small>${m.note}</small></span></label>` : '').join('');
 size(); gate();
 function boot(d) { if (d && d.g && d.g.ents) { clearCine(); load(d.g); if (d.g.over === null) { play(); menu(); } } }
 const hot = window.claude?.hot; hot?.snapshot?.(() => started && !G.duel && G.over === null ? { g: G } : {});
