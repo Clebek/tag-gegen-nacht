@@ -75,6 +75,7 @@
     <p id="mText">Zwei Mächte, ein Land. Führe deinen Helden, baue ein Netz aus Energie und zerstöre das Basislager deines Gegners.</p>
     <button id="mRep" hidden>Statistik der Partie ansehen</button>
     <button id="mSaga"><small>Kampagne</small>Die gestohlene Sonne<span id="mSagaN"></span></button>
+    <button id="mNyra"><small>Neue Kampagne, die ersten drei Kapitel</small>Nyras Weg</button>
     <div id="tabs"><button id="tFree" class="act">Freies Spiel</button><button id="tDuel">Gemeinsam</button><button id="tCamp">Einführung</button></div>
     <div id="duel">
       <p id="dState" role="status"></p>
@@ -140,13 +141,13 @@
 <main id="report" hidden><div id="rBody"></div><div id="rFoot"><button id="rNext">Weiter</button></div></main>
 
 <main id="saga" hidden><div id="sBox">
-  <h1>Die gestohlene Sonne</h1><p class="sub">Fünf Splitter, eine lange Nacht. Hol den Morgen zurück.</p>
+  <h1 id="sTit"></h1><p class="sub" id="sSub"></p>
   <div id="sMap"><canvas id="sPic" width="1440" height="1500" aria-hidden="true"></canvas><div id="sDots"></div></div>
   <div id="sInfo"><h2 id="sName"></h2><p id="sStory"></p><p id="sTask"></p><p id="sHero"></p></div>
   <div id="sBtns"><button id="sBack">Zurück</button><button id="sGo">Kapitel beginnen</button></div>
 </div></main>
 
-<div id="talk" hidden><div id="tBox"><canvas id="tFace" width="240" height="240" aria-hidden="true"></canvas><div><b id="tWho"></b><p id="tText" aria-live="polite"></p></div></div><div id="tBtns"><button id="tSkip">Überspringen</button><button id="tNext">Weiter</button></div></div>
+<div id="talk" hidden><div id="tBox"><canvas id="tFace" width="240" height="240" aria-hidden="true"></canvas><div><b id="tWho"></b><p id="tText" aria-live="polite"></p></div></div><div id="tPick" hidden></div><div id="tBtns"><button id="tSkip">Überspringen</button><button id="tNext">Weiter</button></div></div>
 
 <div id="cine" hidden>
   <h2 id="cTit"></h2>
@@ -159,6 +160,7 @@
 <script src="../gemeinsam/saga.js"></script>
 <script src="../gemeinsam/saga2.js"></script>
 <script src="../gemeinsam/weite.js"></script>
+<script src="nyra.js"></script>
 <script src="sim.js"></script>
 <script src="../gemeinsam/wild.js"></script>
 <script src="../gemeinsam/ai.js"></script>
@@ -168,6 +170,7 @@
 <script src="../gemeinsam/tunes.js"></script>
 <script src="report.js"></script>
 <script src="../gemeinsam/saga-draw.js"></script>
+<script src="nyra-draw.js"></script>
 <script src="../gemeinsam/verbindung.js"></script>
 <script src="../gemeinsam/net.js"></script>
 <script src="ui.js"></script>

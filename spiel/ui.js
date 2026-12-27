@@ -5,7 +5,7 @@ try { const g = localStorage.getItem(DUELL); if (g && !localStorage.getItem(KEY)
 let ME = 0, PL = 0;                  // Seite des Spielers: 0 Tag, 1 Nacht. PL: Spieler, im Teamspiel 0 bis 3
 const my = e => isOf(e, PL), TINT = ['#ffc92e', '#a98bff', '#ff8f4a', '#4fc3ff'], HOME2 = ['Solanth', 'Umbrath'], tint = e => TINT[plr(e)] || '#8fce5a';   // Farbe je Spieler
 const own = (d, n) => ME ? n : d;    // Text je Seite
-const HOME = { get 0() { return isSaga() ? 'Morgenwacht' : 'Heliodor'; }, get 1() { return isSaga() ? 'Nacht' : 'Nyxgard'; } };   // Namen der beiden Basislager
+const HOME = { get 0() { return isSaga() ? tale().home[0] : 'Heliodor'; }, get 1() { return isSaga() ? tale().home[1] : 'Nyxgard'; } };   // Namen der beiden Basislager
 const homeName = p => p > 1 ? HOME2[p & 1] : HOME[p & 1];
 const NAMES = { get base() { return homeName(PL); }, camp: 'Lager', tower: 'Turm' };
 const UNITS = { blade: [['Sonnenklinge', 'Nachtklinge'], 'Nahkampf'], archer: [['Strahlschütze', 'Schattenschütze'], 'Fernkampf'], breaker: [['Morgenbrecher', 'Mondbrecher'], 'gegen Gebäude'], rider: [['Sonnenreiter', 'Nachtmahr'], 'schnell, stark'] };
@@ -42,7 +42,11 @@ emit = (k, d) => {
   if (k === 'fell') { toast(d.s !== ME ? `${homeName(d.p)} ist gefallen. Ein Basislager steht noch.` : d.p === PL ? 'Dein Basislager ist gefallen. Kämpf weiter, dein Partner versorgt dich.' : `${homeName(d.p)} ist gefallen. Jetzt hängt alles an dir.`); pings.push({ x: d.x, y: d.y, l: 8 }); return; }
   if (k === 'leave') return toast(d.s === ME ? 'Der Steinhirsch kehrt in die Berge zurück' : 'Der Steinhirsch verlässt ' + (G.team ? 'eure Gegner' : 'deinen Gegner'));
   if (k === 'chat') return speak(d.w, d.t);
-  if (k === 'woke') { fx.push({ t: 'beam', x: d.x, y: d.y, s: 0, l: 1.2, a: 1.2 }, { t: 'ring', x: d.x, y: d.y, s: 0, l: 1, a: 1, r: 320 }); burst(d.x, d.y - 40, 0, 40, 240); snd('woke', 392, 1175, 1, 'sine', .09); return; }
+  if (k === 'dust') { pings.push({ x: d.x, y: d.y, l: 5 }); burst(d.x, d.y - 10, 1, 24, 160); snd('star', 1400, 700, .9, 'sine', .06); return; }
+  if (k === 'dustup') { burst(d.x, d.y - 10, 1, 24, 180); snd('caught', 700, 1500, .4, 'sine', .07); return; }
+  if (k === 'relit') { pings.push({ x: d.x, y: d.y, l: 3 }); toast('Der Laternenträger hat eine Lampe angezündet.'); burst(d.x, d.y - 80, 0, 16, 120); snd('relit', 300, 620, .3, 'triangle', .05); return; }
+  if (k === 'daze') { burst(d.x, d.y - 30, 1, 8, 80); return; }
+  if (k === 'woke') { fx.push({ t: 'beam', x: d.x, y: d.y, s: d.s, l: 1.2, a: 1.2 }, { t: 'ring', x: d.x, y: d.y, s: d.s, l: 1, a: 1, r: 320 }); burst(d.x, d.y - 40, d.s, 40, 240); snd('woke', 392, 1175, 1, 'sine', .09); return; }
   if (k === 'star') { toast('Eine Sternschnuppe fällt. Hol sie mit deinem Helden!'); pings.push({ x: d.x, y: d.y, l: 6 }); snd('star', 1400, 700, .9, 'sine', .06); return; }
   if (k === 'caught') { toast(d.s !== ME ? own('Der Nachtheld', 'Der Tagheld') + ' hat die Sternschnuppe geholt' : d.p !== PL ? NET.who(d.p) + ' hat die Sternschnuppe geholt' : 'Sternschnuppe: +60 Essenz'); burst(d.x, d.y, d.s, 24, 200); snd('caught', 700, 1500, .4, 'sine', .07); return; }
   if (k === 'level' && d.p === PL) { toast('Dein Held steigt auf Stufe ' + heroOf(PL).lv); snd('level', 520, 1040, .5, 'triangle', .08); }
@@ -218,7 +222,7 @@ function goal() {
   const wx = wxNow(); if (wx && !build && !tele && (wx.wait || wx.p < 7)) return WX[wx.k][wx.wait ? 0 : 1].replace('#', Math.ceil(wx.wait));
   if (build) return build === 'tower' ? 'Tippen setzt den Turm. Er muss im hellen Ring eines Nachbarn stehen.' : 'Setze das Lager auf eine grüne Quelle, in Reichweite deines Netzes.';
   if (tele) return 'Wähle das Lager, zu dem deine Einheiten springen sollen.';
-  if (G.sg) { const w = sagaHint(); if (w) return w; const p = G.sg.pts.find(p => p.on && !p.done); if (p) return p.bad ? 'Vertreibe zuerst die Gegner in der Nähe.' : 'Bleib hier stehen, bis der Ring voll ist.'; if (G.sg.n === 3 && G.t > 15) return G.sg.wave < 7 ? `Nächster Angriff in ${Math.ceil(G.sg.wt)} s` : 'Besiege Vael und seine letzten Truppen.'; if (G.t < 40 || !baseOf(0)) return G.t < 40 ? MISSIONS[G.mi].hint : ''; }
+  if (G.sg) { const w = sagaHint(); if (w) return w; const p = G.sg.pts.find(p => p.on && !p.done); if (p) return p.bad ? G.sg.pat && G.sg.c ? 'Schüttle zuerst die Wachen ab.' : 'Vertreibe zuerst die Gegner in der Nähe.' : 'Bleib hier stehen, bis der Ring voll ist.'; if (!G.sg.c && G.sg.n === 3 && G.t > 15) return G.sg.wave < 7 ? `Nächster Angriff in ${Math.ceil(G.sg.wt)} s` : 'Besiege Vael und seine letzten Truppen.'; if (G.t < 40 || !baseOf(ME)) return G.t < 40 ? MISSIONS[G.mi].hint : ''; }
   if (h.bq.length && purse(PL) < buildCost(h.bq[0].k, h)) return 'Der Bau wartet auf Essenz.';
   if (!m.some(e => e.k === 'tower') && !h.bq.length) return 'Baue einen Turm in Richtung einer grünen Quelle.';
   if (!m.some(e => e.src >= 0) && !h.bq.length) return 'Führe die Türme bis zur Quelle und baue dort ein Lager.';
@@ -288,7 +292,7 @@ function drawMini() {
   mx.lineWidth = 18; for (const [i, j] of G.links) { const a = byId.get(i), b = byId.get(j); if (a && b) line(mx, a.s ? '#a98bff' : '#ffc92e', 18, a.x, a.y, b.x, b.y); }
   for (const s of SOURCES) oval(mx, '#8dff9a', s[0], s[1], 38); for (const p of MAP.gates.flat()) { oval(mx, '#2c1238', p[0], p[1], 78); oval(mx, '#6fe0d0', p[0], p[1], 58); }
   for (const e of G.ents) if (live(e)) { if (isS(e)) { mx.fillStyle = e.gd ? '#ff6a3a' : G.team ? tint(e) : e.s ? '#8f6bff' : '#ffc92e'; const r = e.k === 'base' ? 85 : e.k === 'camp' ? 56 : 28; mx.fillRect(e.x - r, e.y - r, r * 2, r * 2); } else if (WILD[e.k] && e.k !== 'wolf') { const b = e.k !== 'chest' && e.k !== 'hare'; oval(mx, '#2c1238', e.x, e.y, b ? 86 : 50); oval(mx, { dragon: '#ff6a3a', kraken: '#e070a8', worm: '#c98f5c' }[e.k] || '#ffd95a', e.x, e.y, b ? 66 : 34); } else oval(mx, e.gd ? '#ff8a5a' : e.s === 2 ? '#8fce5a' : e.s ? '#e3d6ff' : e.k === 'hero' ? '#e4512b' : '#fff3c4', e.x, e.y, e.k === 'hero' ? 45 : 24); }
-  if (G.sg) { for (const p of G.sg.pts) { if (p.k === 'fire' || p.k === 'city' || p.k === 'nyx') continue; oval(mx, '#2c1238', p.x, p.y, 74); sunDisc(mx, p.done ? '#8dff9a' : locked(p) ? '#a99ab8' : '#ffc92e', p.x, p.y, 52, 8); } const b = G.ents.find(e => e.bk); if (b) sunDisc(mx, b.on ? '#fff' : '#ff5a36', b.x, b.y, 80, 8); if (G.sg.creep) { mx.fillStyle = 'rgba(10,2,24,.8)'; mx.fillRect(0, 0, Math.max(0, G.sg.creep.x), H); } sagaMini(mx); }
+  if (G.sg) { for (const p of G.sg.pts) { if (p.k === 'fire' || p.k === 'city' || p.k === 'nyx' || p.k === 'kid') continue; oval(mx, '#2c1238', p.x, p.y, 74); sunDisc(mx, p.done ? '#8dff9a' : locked(p) ? '#a99ab8' : '#ffc92e', p.x, p.y, 52, 8); } const b = G.ents.find(e => e.bk); if (b) sunDisc(mx, b.on ? '#fff' : '#ff5a36', b.x, b.y, 80, 8); if (G.sg.creep) { mx.fillStyle = 'rgba(10,2,24,.8)'; mx.fillRect(0, 0, Math.max(0, G.sg.creep.x), H); } sagaMini(mx); nyraMini(mx); }
   if (G.star) sunDisc(mx, '#fff', G.star.x, G.star.y, 75, 5);
   for (const e of G.ents) if (e.k === 'titan') oval(mx, e.s === 2 ? '#d8ff9a' : PAL[e.s].main, e.x, e.y, 62, 46);
   if (G.curse) for (const c of G.curse) { mx.strokeStyle = fieldAt(0, ...c) > 0 ? '#ffc92e' : '#ff5a36'; mx.lineWidth = 22; mx.beginPath(); mx.arc(c[0], c[1], 110, 0, 7); mx.stroke(); }
@@ -371,6 +375,7 @@ function draw() {
   const near = auras.filter(a => !(wv && a.s !== wv.s && Math.hypot(a.x - wv.x, a.y - wv.y) < wv.r) && a.x + a.r > cam.x - hw && a.x - a.r < cam.x + hw && a.y + a.r > cam.y - hh && a.y - a.r < cam.y + hh);
   const patch = (l, c, k = 1) => { for (const e of l) if (seen2(e)) { lx.save(); lx.translate(e[0], e[1]); lx.scale(e[2] * k, e[3] * k); const g = lx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${c})`); g.addColorStop(.7, `rgba(${c})`); g.addColorStop(1, `rgba(${c.replace(/[^,]+$/, '0')})`); lx.fillStyle = g; lx.beginPath(); lx.arc(0, 0, 1, 0, 7); lx.fill(); lx.restore(); } };
   patch(MAP.wood, `24,22,70,${.34 * (1 - dark)}`, 1.15);
+  if (G.sg && G.sg.clouds && !stage) patch(G.sg.clouds, `24,20,74,${.6 * (1 - dark)}`, 1.06);
   if (stage) stageLight(wv, dark);
   lx.globalCompositeOperation = 'destination-out'; if (dark > .05 && !(wv && wv.r > 2500)) patch(MAP.glow, '0,0,0,.8', 1.35); for (const a of near) if (!a.s) spotOn(a, [[0, 'rgba(0,0,0,.95)'], [.8, 'rgba(0,0,0,.8)'], [1, 'rgba(0,0,0,0)']]);
   lx.globalCompositeOperation = 'source-over'; for (const a of near) if (a.s) { const v = .4 * (1 - dark) + .15; spotOn(a, [[0, `rgba(48,18,112,${v})`], [.8, `rgba(48,18,112,${v * .8})`], [1, 'rgba(48,18,112,0)']]); }
@@ -385,7 +390,7 @@ function draw() {
   for (const e of list) if (!e.d) { if (isS(e) && e.on) glow(e.gd ? 0 : e.s, e.x, e.y - (e.k === 'tower' ? 70 : 60), e.k === 'base' ? 260 : e.k === 'camp' ? 150 : 75, .18 + dark * .22); else if (e.k === 'hero') glow(e.s, e.x, e.y - 30, 60, .2 + dark * .35); }
   if (dark > .1) for (const g of MAP.glow) if (seen2(g)) glow(0, g[0], g[1] - 10, 170, .35 * dark);
   for (const e of list) if (!e.d && e.up === 'bright' && e.on) glow(e.s, e.x, e.y, 210, .3 + (calm ? 0 : Math.sin(clock * 3 + e.id) * .06));
-  if (G.sg) for (const p of G.sg.pts) if (seen(p) && (p.done || p.k === 'fire' || p.k === 'gate' || p.k === 'shard') && !(cr && p.x < cr.x)) glow(0, p.x, p.y - (p.k === 'heart' ? 45 : 36), p.k === 'heart' || p.k === 'gate' ? 190 : 120, .55 + (calm ? 0 : Math.sin(clock * 4 + p.x) * .08));
+  if (G.sg && !G.sg.c) for (const p of G.sg.pts) if (seen(p) && (p.done || p.k === 'fire' || p.k === 'gate' || p.k === 'shard') && !(cr && p.x < cr.x)) glow(0, p.x, p.y - (p.k === 'heart' ? 45 : 36), p.k === 'heart' || p.k === 'gate' ? 190 : 120, .55 + (calm ? 0 : Math.sin(clock * 4 + p.x) * .08));
   for (const e of list) if (e.k === 'base' && shielded(e)) { const q = calm ? 0 : Math.sin(clock * 2) * .05; cx.globalAlpha = 1; const g = cx.createRadialGradient(e.x, e.y - 70, 60, e.x, e.y - 70, 165); g.addColorStop(0, 'rgba(120,90,255,0)'); g.addColorStop(.8, `rgba(130,100,255,${.22 + q})`); g.addColorStop(1, `rgba(190,170,255,${.6 + q})`); cx.fillStyle = g; cx.beginPath(); cx.arc(e.x, e.y - 70, 165, 0, 7); cx.fill(); }
   for (const p of MAP.gates.flat()) if (seen({ x: p[0], y: p[1] })) glow(2, p[0], p[1] - 52, 120, .4 + dark * .4 + (calm ? 0 : Math.sin(clock * 2.4 + p[0]) * .08));
   for (const e of list) if (!e.d && (e.k === 'chest' || e.k === 'hare' || e.k === 'dragon')) glow(0, e.x, e.y - 18, e.k === 'dragon' ? 170 : 62, .25 + dark * .4);
@@ -412,13 +417,13 @@ function draw() {
     else { cx.globalAlpha = q; ring(f.x, f.y, 26 * q + 6, f.s ? '#ff5a36' : '#fff', 4); }
     cx.globalAlpha = 1;
   }
-  if (stage) return cineOver(); if (cr) creepEdge(cr.x); if (G.sg) sagaOver(cx, SV()); weather();
+  if (stage) return cineOver(); if (cr) creepEdge(cr.x); if (G.sg) { sagaOver(cx, SV()); if (G.sg.c) nyraOver(cx, SV()); } weather();
   if (box) { cx.strokeStyle = '#fff'; cx.lineWidth = 2 / cam.z; cx.strokeRect(box.a.x, box.a.y, box.b.x - box.a.x, box.b.y - box.a.y); }
 }
 
 function drawPt(p) {                 // Wegpunkte der Kampagne
   const n = p.k === 'heart' || p.k === 'hut' ? 'pt_' + p.k + +p.done : p.k === 'shard' ? 'pt_sun' : 'pt_' + p.k;
-  if (sagaPt(cx, p, SV())) return;
+  if (sagaPt(cx, p, SV()) || nyraPt(cx, p, SV())) return;
   if (p.k === 'city') { put(cx, 'base0', p.x, p.y); put(cx, 'tower0', p.x + 105, p.y + 70); put(cx, 'camp0', p.x - 20, p.y + 330); return; }
   if (!p.done && p.need < 1e6 && p.k !== 'gate' && p.k !== 'fire') { ring(p.x, p.y, 105, p.bad ? '#ff5a36' : 'rgba(255,243,196,.75)', 3); if (p.t > 0) { cx.beginPath(); cx.ellipse(p.x, p.y, 105, 52, 0, -1.57, -1.57 + 6.283 * p.t / p.need); cx.strokeStyle = '#ffc92e'; cx.lineWidth = 9; cx.stroke(); } }
   if (p.k === 'gate') ring(p.x, p.y, 190, 'rgba(255,243,196,.6)', 3); put(cx, n, p.x, p.y - (p.k === 'shard' ? 8 + (calm ? 0 : Math.sin(clock * 2) * 5) : 0));
@@ -433,7 +438,7 @@ const bl = document.createElement('canvas'), bx = bl.getContext('2d');
 function flora(e) {                  // Pflanzen folgen dem Leben an ihrer Stelle
   if (e.star) { const t = Math.min(1, (G.t - G.star.born) / 1.2), f = (1 - t) * 500; sunDisc(cx, '#fff3c4', e.x + f * .7, e.y - 14 - f, 15, 5); oval(cx, '#fff', e.x + f * .7, e.y - 14 - f, 7); return; }
   const n = e.n, one = (s, a, k = 1) => { if (a > .02) { cx.globalAlpha = Math.min(1, a); put(cx, s, e.x, e.y, 1, e.s * k); cx.globalAlpha = 1; } };
-  if (n === 'spring' || n === 'rock' || n === 'shard' || n === 'gate2' || n === 'mesa' || n === 'bone') { if (n !== 'bone') return one(n, 1); return one(n, 1 - lifeAt(e.x, e.y) * 1.6); }
+  if (n === 'spring' || n === 'rock' || n === 'shard' || n === 'gate2' || n === 'house' || n === 'mesa' || n === 'bone') { if (n !== 'bone') return one(n, 1); return one(n, 1 - lifeAt(e.x, e.y) * 1.6); }
   const l = lifeAt(e.x, e.y);
   if (n.startsWith('tree')) {
     const i = n[4], sway = calm ? 0 : Math.sin(clock * 1.1 + e.x) * .012;
@@ -547,7 +552,7 @@ function end(w) {
   startFin(w);
 }
 function verdict() {                 // Überschrift und Satz zum Ausgang
-  if (G.sg) { const M = MISSIONS[G.mi], won = !G.over; return [won ? 'Geschafft!' : 'Noch nicht', won ? M.end || (M.shard ? `Splitter ${M.shard} von 5 gehört dir. ${GIFTS[M.shard]}` : `„${M.name}“ ist gewonnen.`) : (G.why || 'Morgenwacht ist gefallen.') + ' Versuch es noch einmal.']; }
+  if (G.sg) { const M = MISSIONS[G.mi], won = G.over === ME, T = tale(); return [won ? 'Geschafft!' : 'Noch nicht', won ? M.end || (M.shard ? T.gifts ? T.gifts[M.shard] : `Splitter ${M.shard} von 5 gehört dir. ${GIFTS[M.shard]}` : `„${M.name}“ ist gewonnen.`) : (G.why || HOME[ME] + ' ist gefallen.') + ' Versuch es noch einmal.']; }
   if (G.why === 'give') return [G.over ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt', G.team ? (G.over === ME ? 'Eure Gegner haben aufgegeben.' : 'Dein Team hat aufgegeben.') : G.over === ME ? 'Dein Gegner hat aufgegeben.' : 'Du hast aufgegeben.'];
   const w = G.over, won = w === ME, M = MISSIONS[G.mi], fell = !G.ents.some(e => e.k === 'base' && e.s !== ME && live(e));
   return [M ? (won ? (G.mi === 5 ? 'Das Licht bleibt' : 'Geschafft!') : 'Noch nicht') : w ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt',
@@ -558,7 +563,7 @@ function results() {                 // Auswertung zeigen, von dort geht es ins 
   if (M && !G.sg) { tab = 'camp'; mis = G.over === ME ? Math.min(G.mi + 1, 5) : G.mi; }
   report({ el: $('rBody'), title: t, sub: `${x} ${G.sg ? 'Kapitel ' + (G.sg.n + 1) : M ? 'Einführungskampagne' : G.team ? 'Teamspiel' : ['Leicht', 'Mittel', 'Schwer', 'Duell'][G.diff]}, ${MAP.name}.`, home: G.team ? ['Tag', 'Nacht'] : HOME, units: UNITS, me: ME, team: G.team });
 }
-$('rNext').onclick = () => { if (G.sg) { if (rep) rep.run = false; $('report').hidden = true; return openSaga(); } const [t, x] = verdict(); $('report').hidden = true; if (rep) rep.run = false; $('menu').hidden = false; $('mCont').hidden = true; $('mRep').hidden = false; $('mIntro').hidden = true; if (G.duel) tab = 'duel'; txt($('mTitle'), t); txt($('mText'), x); shelf(); };
+$('rNext').onclick = () => { if (G.sg) { if (rep) rep.run = false; $('report').hidden = true; return openSaga(tale()); } const [t, x] = verdict(); $('report').hidden = true; if (rep) rep.run = false; $('menu').hidden = false; $('mCont').hidden = true; $('mRep').hidden = false; $('mIntro').hidden = true; if (G.duel) tab = 'duel'; txt($('mTitle'), t); txt($('mText'), x); shelf(); };
 $('mRep').onclick = () => { $('menu').hidden = true; $('report').hidden = false; };
 $('mIntro').onclick = () => { $('menu').hidden = true; gate(); startIntro(); };
 
@@ -572,7 +577,7 @@ function sceneOn() { $('hud').hidden = true; $('menu').hidden = true; $('chat').
 
 function startFin(w) {
   const b = G.ents.filter(e => e.k === 'base' && e.s === 1 - w).sort((a, b) => a.hp - b.hp)[0], fell = !!b && b.hp <= 0, o = baseOf(w) || baseOf(w + 2) || { x: W / 2, y: H / 2 }, sun = sunAt(G.t); paused = true; build = null; tele = 0; box = null; picked = 0; follow = false; drag0();
-  stage = { sun, wave: null }; let at = fell ? b : o, to = fell ? o : b || o; if (G.sg && !fell) at = to = (!w && (G.sg.pts.find(p => p.k === 'shard') || G.ents.find(e => e.bk))) || heroOf(0) || o;
+  stage = { sun, wave: null }; let at = fell ? b : o, to = fell ? o : b || o; if (G.sg && !fell) at = to = (w === ME && (G.sg.pts.find(p => p.k === 'shard' || p.k === 'well') || G.ents.find(e => e.bk))) || heroOf(ME) || o;
   cine = { k: 'fin', t: 0, w, fell, sun, x: at.x, y: at.y, to: { x: to.x, y: to.y }, cam: { ...cam }, boom: false };
   if (fell) shatter(cine, SPR[art(b)]);
   sceneOn(); if (ac && vol === 0) { score = finaleMusic(ac, w, fell); score.out.gain.value *= loud; }
@@ -626,12 +631,12 @@ function cineStep(dt) {
   if (c.t > T + .3) {
     const q = clamp((c.t - T - .3) / 5, 0, 1), r = 60 + 3600 * q ** 1.7; stage.wave = { x: c.x, y: c.y, r, s: w }; stage.sun = mix(c.sun, w ? -1 : 1, ease((q - .7) / .3)); dissolve(dt, w, r, c.x, c.y, c.fell);
   }
-  if (c.t > T + 3) { const [t] = verdict(); const cap = G.sg && MISSIONS[G.mi].cap; caption(G.sg ? (w ? 'Noch nicht' : cap ? cap[0] : ['Geschafft!', 'Der erste Splitter', 'Der zweite Splitter', 'Der dritte Splitter', 'Der vierte Splitter', 'Der fünfte Splitter'][MISSIONS[G.mi].shard || 0]) : c.fell ? (w ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt') : t, 1); caption(G.sg ? (w ? G.why || 'Morgenwacht ist gefallen.' : cap ? cap[1] : 'Für einen Augenblick kehrt der Tag zurück.') : c.fell ? `${G.team ? 'Beide Basislager sind' : HOME[1 - w] + ' ist'} gefallen. ${w ? 'Alles versinkt in Dunkelheit.' : 'Das Licht kehrt in jeden Winkel des Landes zurück.'}` : 'Das Ziel ist erreicht. ' + (w ? 'Die Schatten rücken vor.' : 'Das Licht breitet sich aus.')); }
+  if (c.t > T + 3) { const [t] = verdict(), M = MISSIONS[G.mi], cap = G.sg && M.cap; const lost = w !== ME, T = tale(); caption(G.sg ? (lost ? 'Noch nicht' : cap ? cap[0] : T.shards ? T.shards[M.shard || 0] : ['Geschafft!', 'Der erste Splitter', 'Der zweite Splitter', 'Der dritte Splitter', 'Der vierte Splitter', 'Der fünfte Splitter'][M.shard || 0]) : c.fell ? (w ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt') : t, 1); caption(G.sg ? (lost ? G.why || HOME[ME] + ' ist gefallen.' : cap ? cap[1] : ME ? 'Für einen Augenblick wird der Mond ein wenig runder.' : 'Für einen Augenblick kehrt der Tag zurück.') : c.fell ? `${G.team ? 'Beide Basislager sind' : HOME[1 - w] + ' ist'} gefallen. ${w ? 'Alles versinkt in Dunkelheit.' : 'Das Licht kehrt in jeden Winkel des Landes zurück.'}` : 'Das Ziel ist erreicht. ' + (w ? 'Die Schatten rücken vor.' : 'Das Licht breitet sich aus.')); }
   if (c.t > T + 8.6) finDone();
 }
 function finDone() {                 // Endzustand herstellen, auch nach dem Überspringen
   const c = cine; if (!c || c.done) return; c.done = true; c.t = Math.max(c.t, FALL + 8.6); const w = c.w; stage.sun = w ? -1 : 1; stage.wave = { x: c.x, y: c.y, r: 5000, s: w }; for (const e of G.ents) if (e.s === 1 - w && live(e) && (c.fell || !isS(e))) { e.hp = 0; e.fade = 0; }
-  lifeInit(); fx = []; cam.x = c.to.x; cam.y = H / 2; cam.z = wideZ(); if (G.sg && !w) talk(MISSIONS[G.mi].after, results); else results();
+  lifeInit(); fx = []; cam.x = c.to.x; cam.y = H / 2; cam.z = wideZ(); if (G.sg && w === ME) talk(MISSIONS[G.mi].after, results); else results();
 }
 
 /* Licht der Szene in der groben Dunkelschicht: Innerhalb der Welle gilt schon die neue Zeit */
@@ -640,12 +645,12 @@ function stageLight(w, dark) {
   if (!w || w.r < 1) return; const soft = Math.min(w.r * .5, 170), g = (c, a) => { const g = lx.createRadialGradient(w.x, w.y, Math.max(0, w.r - soft), w.x, w.y, w.r); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); lx.fillStyle = g; lx.beginPath(); lx.arc(w.x, w.y, w.r, 0, 7); lx.fill(); };
   lx.globalCompositeOperation = 'destination-out'; g('0,0,0', 1); lx.globalCompositeOperation = 'source-over'; if (w.s) g('22,6,78', .62); else g('255,190,70', .1);
 }
-function disc(px, py, R, a, night) { // Sonne oder schwarzer Mond am Himmel, Angaben in Bildschirmpunkten
+function disc(px, py, R, a, night) { // Sonne, schwarzer Mond (1) oder Mond mit fehlenden Scherben (2) am Himmel, Angaben in Bildschirmpunkten
   if (a <= 0) return; const p = world(px, py), r = R / cam.z, spin = calm ? 0 : clock * .06, L = Math.hypot(vw, vh) / cam.z;
   cx.save(); cx.translate(p.x, p.y); cx.globalCompositeOperation = night ? 'source-over' : 'lighter';
   for (let i = 0; i < 16; i++) { const q = i / 16 * 6.283 + spin * (i % 2 ? 1 : -.7), w = .05 + (i % 3) * .025; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(Math.cos(q - w) * L, Math.sin(q - w) * L); cx.lineTo(Math.cos(q + w) * L, Math.sin(q + w) * L); cx.fillStyle = night ? `rgba(16,4,46,${.13 * a})` : `rgba(255,214,110,${.10 * a})`; cx.fill(); }
   cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = a; cx.drawImage(SPR['glow' + (night ? 1 : 0)].c, -r * 4, -r * 4, r * 8, r * 8); cx.globalCompositeOperation = 'source-over';
-  if (night) { oval(cx, '#b9a2ff', 0, 0, r * 1.05); oval(cx, '#0e0420', r * .05, -r * .02, r); } else { cx.rotate(spin * 2); sunDisc(cx, '#ffb52e', 0, 0, r, 16); cx.rotate(-spin * 2); oval(cx, '#ffe27a', 0, 0, r * .76); oval(cx, '#fff6d6', -r * .08, -r * .08, r * .56); }
+  if (night === 2) scarMoon(cx, 0, 0, r, MISSIONS[G.mi].shard || 0, '#1b0d3c'); else if (night) { oval(cx, '#b9a2ff', 0, 0, r * 1.05); oval(cx, '#0e0420', r * .05, -r * .02, r); } else { cx.rotate(spin * 2); sunDisc(cx, '#ffb52e', 0, 0, r, 16); cx.rotate(-spin * 2); oval(cx, '#ffe27a', 0, 0, r * .76); oval(cx, '#fff6d6', -r * .08, -r * .08, r * .56); }
   cx.restore();
 }
 function front(w) {                  // sichtbarer Rand der Welle
@@ -659,7 +664,7 @@ function cineOver() {
   if (c.k === 'fin') {
     const T = c.fell ? FALL : .6, t = c.t - T, w = c.w;
     if (c.fell && t < 1.2) { const k = t < 0 ? (c.t / T) ** 2 : 1 - t / 1.2, r = 120 + 420 * k; cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = k; cx.drawImage(SPR['glow' + w].c, c.x - r, c.y - 90 - r, r * 2, r * 2); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }
-    if (t > .2) { const q = ease((t - .9) / 2.4), sx = (c.x - cam.x) * cam.z + vw / 2, sy = (c.y - 170 - cam.y) * cam.z + vh / 2; disc(mix(sx, vw / 2, q), mix(sy, vh * .19, q), Math.min(vw, vh) * mix(.04, .1, ease(t / 3)), ease((t - .2) / 1.2), w); }
+    if (t > .2) { const q = ease((t - .9) / 2.4), sx = (c.x - cam.x) * cam.z + vw / 2, sy = (c.y - 170 - cam.y) * cam.z + vh / 2; disc(mix(sx, vw / 2, q), mix(sy, vh * .19, q), Math.min(vw, vh) * mix(.04, .1, ease(t / 3)), ease((t - .2) / 1.2), G.sg && G.sg.c && w ? 2 : w); }
     if (c.fell && t > 0 && t < .8) veil(w ? '40,14,90' : '255,250,230', (calm ? .3 : .8) * (1 - t / .8)); return;
   }
   if (c.gate) { veil('12,3,20', .28); return; }
@@ -707,30 +712,41 @@ $('iPlay').onclick = startIntro; $('iSkip').onclick = () => { const c = invited(
 $('cSkip').onclick = () => { if (!cine) return; cine.k === 'intro' ? leaveIntro() : finDone(); };
 
 /* ---------- Kampagne: Weltkarte, Gespräche, Fortschritt ---------- */
-const FACES = { aurel: 'Aurel', tilo: 'Tilo', corvin: 'Meister Corvin', vael: 'Hauptmann Vael', nyra: 'Nyra' };
-let tk = null, sg = 0, trip = { done: 0, heroes: [null] }; try { const t = JSON.parse(localStorage.getItem(KEY + 'saga')); if (t && Array.isArray(t.heroes)) trip = t; } catch {}
+const FACES = { aurel: 'Aurel', tilo: 'Tilo', corvin: 'Meister Corvin', vael: 'Hauptmann Vael', nyra: 'Nyra', morva: 'Morva', ilan: 'Ilan', kind: 'Ein Kind', traeger: 'Laternenträger' };
+let tk = null, sg = 0;
+const trips = TALES.map(T => { try { const t = JSON.parse(localStorage.getItem(KEY + T.key)); if (t && Array.isArray(t.heroes)) return t; } catch {} return { done: 0, heroes: [null] }; });   // Fortschritt je Kampagne. picks: Entscheidungen in Gesprächen
+let T0 = TALES[0], trip = trips[0];  // die gerade geöffnete Kampagne
+function pickTale(T) { T0 = T; trip = trips[TALES.indexOf(T)]; }
+function keepTrip() { try { localStorage.setItem(KEY + T0.key, JSON.stringify(trip)); } catch {} }
 function speak(w, t) { const c = $('chat'); c.hidden = false; portrait(c.firstChild.getContext('2d'), w, 120); txt(c.lastChild.firstChild, FACES[w]); txt(c.lastChild.lastChild, t); clearTimeout(speak.h); speak.h = setTimeout(() => { c.hidden = true; }, 6500); snd('chat', 620, 780, .12, 'sine', .04); }
 function talk(lines, then) {         // Gespräch über dem Spielfeld, Tippen führt weiter
   tk = { lines, i: -1, then, to: null }; for (const i of ['hud', 'menu', 'cine', 'saga', 'report', 'chat']) $(i).hidden = true; $('talk').hidden = false; paused = true; follow = false; talkOn();
 }
 function talkOn() {
-  const l = tk.lines[++tk.i]; if (!l) return talkEnd(); const [w, t, c] = l; if (c) { tk.to = { x: c[0], y: c[1], z: zoomOf(c[2]) }; if (!tk.i || calm) Object.assign(cam, tk.to); }
+  if (tk.ask) return; const l = tk.lines[++tk.i]; if (!l) return talkEnd(); const [w, t, c] = l.ask ? [l.who, l.text] : l; $('tPick').hidden = !l.ask; $('tBtns').hidden = !!l.ask; if (l.ask) askOn(l); if (c) { tk.to = { x: c[0], y: c[1], z: zoomOf(c[2]) }; if (!tk.i || calm) Object.assign(cam, tk.to); }
   $('tBox').classList.toggle('solo', !w); if (w) { portrait($('tFace').getContext('2d'), w, 240); txt($('tWho'), FACES[w]); } txt($('tText'), t); $('tSkip').style.visibility = tk.i < tk.lines.length - 1 ? '' : 'hidden'; snd('chat', w === 'vael' ? 240 : w === 'corvin' ? 330 : 560, w === 'vael' ? 200 : 660, .12, 'sine', .04);
+}
+function askOn(l) {                  // Entscheidung: Die Antwortzeilen der Wahl folgen im Gespräch
+  tk.ask = l; $('tPick').replaceChildren(...l.opts.map(([n, v, more]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = e => {
+    e.stopPropagation(); if (!tk || tk.ask !== l) return; (trip.picks ??= {})[l.ask] = v; keepTrip(); tk.lines = [...tk.lines.slice(0, tk.i + 1), ...more, ...tk.lines.slice(tk.i + 1)]; tk.ask = null; if (l.note) toast(l.note); talkOn(); }; return b; }));
+}
+function talkSkip() {                // überspringt bis zur nächsten Entscheidung, nie darüber hinweg
+  const n = tk.lines.findIndex((l, i) => i > tk.i && l.ask); if (n < 0) return talkEnd(); tk.i = n - 1; talkOn();
 }
 function talkEnd() { const f = tk.then; tk = null; $('talk').hidden = true; f(); }
 function talkCam(dt) { const t = tk.to; if (!t) return; const q = 1 - Math.exp(-dt * 1.7); cam.x += (t.x - cam.x) * q; cam.y += (t.y - cam.y) * q; cam.z += (t.z - cam.z) * q; }
-$('tNext').onclick = e => { e.stopPropagation(); if (tk) talkOn(); }; $('tSkip').onclick = e => { e.stopPropagation(); if (tk) talkEnd(); }; $('talk').onclick = () => { if (tk) talkOn(); };
+$('tNext').onclick = e => { e.stopPropagation(); if (tk) talkOn(); }; $('tSkip').onclick = e => { e.stopPropagation(); if (tk && !tk.ask) talkSkip(); }; $('talk').onclick = () => { if (tk) talkOn(); };
 
-const ROAD = [[110, 640], [270, 560], [470, 640], [620, 545], [440, 455], [180, 420], [130, 270], [350, 290], [590, 300], [440, 130]], C0 = SAGA0;
-function openSaga() { NET.leave();
-  clearCine(); for (const i of ['hud', 'menu']) $(i).hidden = true; paused = true; $('saga').hidden = false; $('saga').scrollTop = 0; sg = Math.min(trip.done, MISSIONS.length - C0 - 1); atlas(); sagaCard();
+const ROAD = [[110, 640], [270, 560], [470, 640], [620, 545], [440, 455], [180, 420], [130, 270], [350, 290], [590, 300], [440, 130]];
+function openSaga(T) { NET.leave(); pickTale(T);
+  clearCine(); for (const i of ['hud', 'menu']) $(i).hidden = true; paused = true; $('saga').hidden = false; $('saga').scrollTop = 0; sg = Math.min(trip.done, T.n - 1); txt($('sTit'), T.t); txt($('sSub'), T.sub); T.first === NYRA0 ? nyraAtlas($('sPic').getContext('2d'), trip.done) : atlas(); sagaCard();
 }
 function sagaCard() {
-  const n = MISSIONS.length - C0, M = MISSIONS[C0 + sg], h = trip.heroes[sg];
-  $('sDots').innerHTML = ROAD.map((p, i) => { const open = i < n && i <= trip.done; return `<button data-c="${i}" style="left:${p[0] / 7.2}%;top:${p[1] / 7.5}%" class="${i < trip.done ? 'won' : ''}${i === sg ? ' act' : ''}" ${open ? '' : 'disabled'} aria-label="Kapitel ${i + 1}: ${MISSIONS[C0 + i].name}">${i + 1}</button>`; }).join('');
+  const n = T0.n, C0 = T0.first, M = MISSIONS[C0 + sg], h = trip.heroes[sg];
+  $('sDots').innerHTML = (M.c ? NROAD : ROAD).map((p, i) => { const open = i < n && i <= trip.done; return `<button data-c="${i}" style="left:${p[0] / 7.2}%;top:${p[1] / 7.5}%" class="${i < trip.done ? 'won' : ''}${i === sg ? ' act' : ''}" ${open ? '' : 'disabled'} aria-label="Kapitel ${i + 1}: ${i < n ? MISSIONS[C0 + i].name : 'folgt noch'}">${i + 1}</button>`; }).join('');
   $('sDots').querySelectorAll('button').forEach(b => b.onclick = () => { sg = +b.dataset.c; sagaCard(); });
   txt($('sName'), `${sg + 1}. ${M.name}`); txt($('sStory'), M.story); txt($('sTask'), 'Ziel: ' + M.task);
-  txt($('sHero'), trip.done >= n ? 'Die Sonne ist zurück. Alle zehn Kapitel sind geschafft.' : `Aurel ist auf Stufe ${h ? h.lv : 1}. ${M.day >= 200 ? 'Hier geht die Sonne niemals unter.' : M.day ? `Der Tag dauert hier etwa ${M.day + 10} Sekunden.` : 'Hier wird es niemals Tag.'}`); txt($('sGo'), sg < trip.done ? 'Noch einmal spielen' : 'Kapitel beginnen');
+  txt($('sHero'), trip.done >= n ? T0.all : `${T0.hero} ist auf Stufe ${h ? h.lv : 1}. ${M.day >= 200 ? 'Hier geht die Sonne niemals unter.' : M.day ? `Der Tag dauert hier etwa ${M.day + 10} Sekunden.` : 'Hier wird es niemals Tag.'}`); txt($('sGo'), sg < trip.done ? 'Noch einmal spielen' : 'Kapitel beginnen');
 }
 function atlas() {                   // Weltkarte: Wo ein Kapitel geschafft ist, kehrt das Licht zurück
   const x = $('sPic').getContext('2d'), r = rng(77), n = trip.done; x.setTransform(2, 0, 0, 2, 0, 0); x.lineCap = x.lineJoin = 'round'; let g = x.createLinearGradient(0, 0, 0, 750); g.addColorStop(0, '#2b1650'); g.addColorStop(1, '#1b0d36'); x.fillStyle = g; x.fillRect(0, 0, 720, 750);
@@ -745,15 +761,15 @@ function atlas() {                   // Weltkarte: Wo ein Kapitel geschafft ist,
   oval(x, '#8fb4d8', 180, 372, 58, 20); oval(x, '#cfe6f5', 174, 368, 42, 12); for (const [a, b] of [[80, 240], [105, 222], [165, 228], [190, 250], [82, 300]]) im('bare' + (a % 3), a, b, .9); im('base1', 350, 258, .42); im('base0_2', 590, 268, .42); disc2(x, 440, 78, lit(9)); for (let i = 0; i < 5; i++) { const a = 262 + i * 49; x.globalAlpha = i < [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5][Math.min(n, 10)] ? 1 : .22; put(x, 'pt_sun', a, 728, 1, .42); } x.globalAlpha = 1;
 }
 function disc2(x, a, b, on) { x.globalAlpha = on ? 1 : .5; sunDisc(x, '#ffb52e', a, b, 26, 14); oval(x, '#fff3c4', a, b, 17); x.globalAlpha = 1; }
-$('mSaga').onclick = openSaga; $('sBack').onclick = () => { $('saga').hidden = true; leaveIntro(); };
+$('mSaga').onclick = () => openSaga(TALES[0]); $('mNyra').onclick = () => openSaga(TALES[1]); $('sBack').onclick = () => { $('saga').hidden = true; leaveIntro(); };
 $('sGo').onclick = () => {
-  const M = MISSIONS[C0 + sg]; try { ac = ac || new AudioContext(); ac.resume(); } catch {} clearCine(); newGame(M.diff, M.map, { mi: C0 + sg, hero: trip.heroes[sg] }); side(); show(); reset(); started = true; if (!baseOf(0)) sel = 'all';
-  talk(M.talk, () => { const h = heroOf(0); cam.x = h.x; cam.y = h.y; cam.z = zoomOf(1); follow = true; play(); });
+  const C0 = T0.first, M = MISSIONS[C0 + sg]; try { ac = ac || new AudioContext(); ac.resume(); } catch {} clearCine(); newGame(M.diff, M.map, { mi: C0 + sg, hero: trip.heroes[sg] }); side(); show(); reset(); started = true; if (!baseOf(ME) && armyOf(ME).length) sel = 'all';
+  talk(M.talk, () => { const h = heroOf(ME); cam.x = h.x; cam.y = h.y; cam.z = zoomOf(1); follow = true; play(); });
 };
 function sagaEnd(w) {
-  const M = MISSIONS[G.mi], n = G.sg.n; paused = true; clearTimeout(speak.h); $('chat').hidden = true; if (w) return startFin(1);
-  const h = heroOf(0), p = { lv: h.lv, xp: h.xp, pk: { ...h.pk }, pend: h.pend }, old = trip.heroes[n + 1]; if (!old || old.lv <= p.lv) trip.heroes[n + 1] = p; trip.done = Math.max(trip.done, n + 1); try { localStorage.setItem(KEY + 'saga', JSON.stringify(trip)); } catch {}
-  if (M.wave) startFin(0); else { picked = 0; build = null; talk(M.after, results); }
+  const M = MISSIONS[G.mi], n = G.sg.n; paused = true; clearTimeout(speak.h); $('chat').hidden = true; pickTale(tale()); if (w !== ME) return startFin(w);
+  const h = heroOf(ME), p = { lv: h.lv, xp: h.xp, pk: { ...h.pk }, pend: h.pend }, old = trip.heroes[n + 1]; if (!old || old.lv <= p.lv) trip.heroes[n + 1] = p; trip.done = Math.max(trip.done, n + 1); keepTrip();
+  if (M.wave) startFin(ME); else { picked = 0; build = null; talk(M.after, results); }
 }
 
 $('mNew').onclick = () => {
@@ -868,7 +884,7 @@ const netUi = {
 };
 setInterval(() => { if (!$('menu').hidden) duelPage(); }, 1000);
 
-paintSprites(); paintWild(); icon();
+paintSprites(); paintWild(); paintNyra(); icon();
 $('mBig').innerHTML = MAPS.map((m, i) => m.big ? `<label><input type="radio" name="map" id="k${i}" value="${i}"><span>${m.name}<small>${m.note}</small></span></label>` : '').join('');
 size(); gate();
 function boot(d) { if (d && d.g && d.g.ents) { clearCine(); load(d.g); if (d.g.over === null) { play(); menu(); } } }

@@ -29,7 +29,7 @@ function loadMap(i) {
   const m = MAPS[i], both = m.solo ? l => l || [] : both2; fields.clear();
   const [cw, ch] = m.size || [100, 60]; if (cw !== GW || ch !== GH) { GW = cw; GH = ch; terr = new Uint8Array(GW * GH); ice0 = new Uint8Array(GW * GH); } if (typeof sizeWorld === 'function') sizeWorld(GW * CELL, GH * CELL);
   MAP = { i, name: m.name, titan: m.titan, old: m.old, rock: both(m.rock), lake: both(m.lake), wood: both(m.wood), glow: both(m.glow), bridges: both(m.bridges), river: m.river ? smooth(m.solo ? m.river : [...m.river, ...m.river.slice(0, -1).reverse().map(turn)]) : null, guards: [],
-    home: m.home || [[330, 900], [2670, 900]], solo: m.solo, bog: m.bog || [], lava: m.lava, ice: m.ice || [], isle: m.isle || [], snow: m.snow, hue: m.hue, cols: m.cols, way: m.way || [], spots: m.spots || [], ways: [m.way, m.way2, m.way3].filter(Boolean),
+    home: m.home || [[330, 900], [2670, 900]], solo: m.solo, bog: m.bog || [], lava: m.lava, ice: m.ice || [], isle: m.isle || [], snow: m.snow, town: m.town, hue: m.hue, cols: m.cols, way: m.way || [], spots: m.spots || [], ways: [m.way, m.way2, m.way3].filter(Boolean),
     big: !!m.big, sand: m.sand, starts: m.starts ? [m.starts, m.starts.map(turn)] : null, den: m.den, lairs: both(m.lairs), chests: both(m.chests), trails: (m.trails || []).flatMap(g => [g, g.map(turn)]), roam: (m.roam || []).flatMap(l => [l, l.map(turn)]), gates: (m.gates || []).flatMap(g => [g, g.map(turn)]), worm: !!m.worm };
   if (m.big) MAP.home = [m.home[0], turn(m.home[0])];
   SOURCES = m.old ? m.sources : both(m.sources);

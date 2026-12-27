@@ -13,6 +13,7 @@ const DEF = {
   folk:    { hp: 110, dmg: 3, cd: 1.4, range: 28, speed: 84, r: 10 },
   nyra:    { hp: 560, dmg: 27, cd: .9, range: 125, speed: 108, r: 15, struct: .7 },
   corvin:  { hp: 5600, dmg: 30, cd: 1.1, range: 150, speed: 70, r: 18, struct: 1 },
+  morva:   { hp: 430, dmg: 20, cd: .9, range: 34, speed: 102, r: 14, struct: .7 },
   titan:   { hp: 1500, dmg: 42, cd: 1.6, range: 56, speed: 66, r: 32, struct: 2 },
   wolf:    { hp: 120, dmg: 12, cd: .9, range: 32, speed: 104, r: 13, struct: .5 },
   dragon:  { hp: 3200, dmg: 40, cd: 2, range: 165, speed: 62, r: 40, struct: 1 },
@@ -55,7 +56,7 @@ const PERKS = {
   build:  { max: 1, n: ['Baumeister', 'Baumeister'], d: 'Bauten kosten 20 % weniger' },
   lead:   { max: 2, n: ['Anführer', 'Anführer'], d: 'Truppen beim Helden: +15 % Schaden' }
 };
-const XP = { folk: 5, blade: 10, archer: 12, breaker: 20, rider: 28, guard: 22, titan: 130, nyra: 0, corvin: 200, wolf: 14, dragon: 160, kraken: 110, worm: 90, chest: 0, hare: 15, tower: 22, camp: 60, hero: 70, base: 0 }, MAXLVL = 10;
+const XP = { folk: 5, blade: 10, archer: 12, breaker: 20, rider: 28, guard: 22, titan: 130, nyra: 0, morva: 0, corvin: 200, wolf: 14, dragon: 160, kraken: 110, worm: 90, chest: 0, hare: 15, tower: 22, camp: 60, hero: 70, base: 0 }, MAXLVL = 10;
 const xpFor = l => 45 + 30 * l;      // Erfahrung bis zur nächsten Stufe
 const pk = (e, k) => (e && e.pk && e.pk[k]) || 0;
 // Schwierigkeit: Leicht, Mittel, Schwer. inc: Einkommen des Gegners, plus: Einkommen des Spielers, dmg: Schaden des Gegners,
@@ -90,7 +91,7 @@ function newGame(diff, map = 0, o = {}) {
   loadMap(map); const mi = o.mi ?? -1, M = MISSIONS[mi];
   G = { t: 0, nid: 1, diff, ents: [], shots: [], zones: [], links: [], comps: {}, lvl: [0, 0, 0], kills: [0, 0, 0], lost: [0, 0, 0], map, seed: o.seed ?? Math.random() * 3000 | 0, duel: !!o.duel, guest: !!o.guest, team: !!o.team, bots: {}, star: null, starN: 0, me: o.me || 0, pl: o.pl ?? (o.me || 0), off: o.off ?? (o.me ? 60 : 0), mi, first: M && M.first, curse: M && M.curse || null, razed: { camp: 0, tower: 0 }, tamed: false, zen: null, titanAt: 0, net: 0, ai: [{}, {}, {}, {}], over: null };
   if (G.team) G.lvl = [0, 0, 0, 0, 0];
-  if (M && M.saga >= 0) { G.day = M.day; G.off = 60; const p = MAP.home[0]; if (p) { const b = addStruct('base', 0, ...p); b.prog = 1; b.hp = b.mx; b.store = 180; } add('hero', 0, p ? p[0] + 130 : 0, p ? p[1] : 0); index(); sagaSetup(M, o.hero); return; }
+  if (M && M.saga >= 0) { G.day = M.day; G.me = G.pl = M.me; G.off = M.off ?? 60; const p = MAP.home[M.me]; if (p) { const b = addStruct('base', M.me, ...p); b.prog = 1; b.hp = b.mx; b.store = 180; } add('hero', M.me, p ? p[0] + (M.me ? -130 : 130) : 0, p ? p[1] : 0); index(); sagaSetup(M, o.hero); return; }
   for (const p of players()) {
     const s = p & 1, m = p >> 1, [x, y] = G.team ? MAP.starts[s][m] : MAP.home[s], d = s ? -1 : 1;
     const b = addStruct('base', s, x, y, -1, m); b.prog = 1; b.hp = b.mx; b.store = 160;
@@ -154,7 +155,7 @@ function skyNow() {                  // {k, wait} vor dem Ereignis, {k, left} w�
 function plainSun(t) {
   const f = sagaSky(t); if (f) { const q = clamp(Math.min(t - f.a, f.b - t) / 2, 0, 1), k = G.sg.sky; G.sg.sky = null; const v = plainSun(t); G.sg.sky = k; return v + (f.v - v) * q; }
   t += G.off;
-  if (G.day !== undefined) { const a = Math.abs(t % CYCLE.len - 25), h = G.day / 2; return !G.day ? -1 : a < h ? 1 : a < h + 10 ? Math.cos((a - h) / 10 * Math.PI) : -1; }   // Kampagne: Der Tag wächst mit jedem Splitter
+  if (G.day !== undefined) { const a0 = Math.abs(t % CYCLE.len - 25), a = G.sg.c ? Math.min(a0, CYCLE.len - a0) : a0, h = G.day / 2; return !G.day ? -1 : a < h ? 1 : a < h + 10 ? Math.cos((a - h) / 10 * Math.PI) : -1; }   // Kampagne: Der Tag wächst mit jedem Splitter
   const p = t % CYCLE.len, a = CYCLE.day, b = a + CYCLE.dusk, c = b + CYCLE.night;
   if (p < a) return 1;
   if (p < b) return Math.cos((p - a) / CYCLE.dusk * Math.PI);
@@ -162,7 +163,7 @@ function plainSun(t) {
   return -Math.cos((p - c) / CYCLE.dawn * Math.PI);
 }
 function phaseLeft(t) {              // Sekunden bis zum Wechsel zwischen Tag und Nacht
-  if (G.day !== undefined) { if (!G.day || G.day >= 200) return Infinity; const p = (t + G.off) % CYCLE.len, h = G.day / 2 + 5; return p < 25 - h ? 25 - h - p : p < 25 + h ? 25 + h - p : CYCLE.len + 25 - h - p; }
+  if (G.day !== undefined) { if (!G.day || G.day >= 200) return Infinity; const p = (t + G.off) % CYCLE.len, h = G.day / 2 + 5; if (G.sg.c && p > CYCLE.len + 25 - h) return CYCLE.len + 25 + h - p; return p < 25 - h ? 25 - h - p : p < 25 + h ? 25 + h - p : CYCLE.len + 25 - h - p; }
   const p = (t + G.off) % CYCLE.len, m = CYCLE.day + CYCLE.dusk / 2, n = CYCLE.len - CYCLE.dawn / 2;
   return p < m ? m - p : p < n ? n - p : CYCLE.len + m - p;
 }
@@ -175,7 +176,7 @@ function lightAt(x, y) {             // Tageslicht plus Lichtfelder minus Schatt
     if (a.s) n = Math.max(n, v); else d = Math.max(d, v);
   }
   let sun = sunAt(G.t); const t = terrAt(x, y);
-  if (t === WOOD) sun = Math.min(sun, 0); else if (t === GLOW) sun = Math.max(sun, 0);   // Waldschatten, Kristallschein
+  if (t === WOOD || (G.sg && G.sg.clouds && cloudAt(x, y))) sun = Math.min(sun, 0); else if (t === GLOW) sun = Math.max(sun, 0);   // Waldschatten, Kristallschein
   return sun + d - n;
 }
 function fieldAt(s, x, y) { let v = 0; for (const a of auras) if (a.s === s) v = Math.max(v, Math.min(1, (a.r - Math.hypot(a.x - x, a.y - y)) / (a.r * .2))); return Math.max(0, v); }
@@ -210,6 +211,7 @@ function network(dt) {
   const wx = wxNow(), mist = wx && wx.k === 'fog' && !wx.wait ? .75 : 1;   // Nebel verkleinert alle Felder
   for (const e of st) if (e.on && !e.gd) { const u = TOWUP[e.up]; auras.push({ s: e.s, x: e.x, y: e.y, r: (u ? u.aura : DEF[e.k].aura) * mist, p: u && u.power || 1, b: u ? u.aura : DEF[e.k].aura }); }
   for (const e of G.ents) if (e.k === 'hero' && !e.dead && (pk(e, 'torch') || (G.sg && !e.s))) auras.push({ s: e.s, x: e.x, y: e.y, r: ((G.sg && !e.s ? (G.sh ? 200 : 150) : 70) + (G.sg ? 40 : 60) * pk(e, 'torch')) * mist, h: e.id });
+  for (const e of G.ents) if (e.lamp && live(e)) auras.push({ s: 0, x: e.x, y: e.y, r: e.lamp, p: 1.5, h: e.id });   // Laternenträger
   for (const z of G.zones) auras.push({ s: z.s, x: z.x, y: z.y, r: z.r, p: z.p });
 }
 function flow(c, n, dt) {
@@ -343,7 +345,7 @@ function cast(h, i) {
   const near = G.ents.filter(e => live(e) && dist(e, h) < a.r + (isS(e) ? DEF[e.k].r : 0));
   if (i === 0) {
     const f = near.filter(e => e.s !== h.s && !dormant(e)); if (!f.length) return 'Kein Gegner in Reichweite';
-    f.forEach(e => hurt(e, (isS(e) ? 45 : 60) * (1 + .4 * pk(h, 'blast')), h.s));
+    f.forEach(e => e.hm ? (e.daze = G.t + 7, emit('daze', e)) : hurt(e, (isS(e) ? 45 : 60) * (1 + .4 * pk(h, 'blast')), h.s));
   } else if (i === 1) {
     const b = homeOf(plr(h)); if (b ? !pay(b.comp, a.cost) : !G.sg) return 'Zu wenig Essenz';
     G.zones.push({ s: h.s, x: h.x, y: h.y, r: a.r, end: G.t + a.dur + 6 * pk(h, 'dome') });
@@ -358,7 +360,7 @@ function cast(h, i) {
 
 /* ---------- Kampf ---------- */
 function hurt(e, d, by) {
-  if (!live(e) || G.over !== null || (e.k === 'titan' && by === e.s) || (WILD[e.k] && !wildOpen(e))) return;
+  if (!live(e) || e.hm || G.over !== null || (e.k === 'titan' && by === e.s) || (WILD[e.k] && !wildOpen(e))) return;
   if (shielded(e)) return emit('shield', e);
   if (G.guest) { e.hp = Math.max(1, e.hp - d); e.hit = G.t; emit('hit', { e }); return; }   // Verluste meldet nur der Gastgeber
   if (by === 1 - G.me && e.s === G.me) d *= easeNow().dmg;
@@ -408,7 +410,7 @@ function strike(e, t) {
 function seek(e, range) {
   let b = null, bv = 1e9; if (e.pa && !e.al) return null;   // Streifen kämpfen erst, wenn sie jemanden entdeckt haben
   for (const t of G.ents) {
-    if (t.s === e.s || !live(t) || dormant(t) || (t.bk && !t.on) || (t.pa && !t.al) || (t.k === 'kraken' && DEF[e.k].range < 60)) continue;   // kaltes Leuchtfeuer lockt niemanden
+    if (t.s === e.s || !live(t) || t.hm || dormant(t) || (t.bk && !t.on) || (t.pa && !t.al) || (t.k === 'kraken' && DEF[e.k].range < 60)) continue;   // kaltes Leuchtfeuer lockt niemanden
     const d = dist(e, t) - DEF[t.k].r; if (d > range) continue;
     const v = d + (e.k === 'breaker' ? (isS(t) ? 0 : 400) : isS(t) ? 120 : 0);
     if (v < bv) { bv = v; b = t; }
@@ -420,7 +422,7 @@ function drag(e) {                   // Fluss bremst. Im Dunkeln wird er zum Moo
   const moor = lightAt(e.x, e.y) < 0; return (e.s === 2 || moor === (e.s === 1) ? .62 : .42) * (raining() ? .65 : 1) * (1 + .25 * pk(e, 'swift'));
 }
 function walk(e, x, y, dt) {
-  const far = Math.hypot(x - e.x, y - e.y), v = DEF[e.k].speed * (G.sg && e.k === 'hero' && !e.s && MISSIONS[G.mi].pace ? .72 : 1) * (1 + .15 * pk(e, 'swift')) * dt * drag(e);
+  const far = Math.hypot(x - e.x, y - e.y), v = DEF[e.k].speed * (G.sg && e.k === 'hero' && e.s === G.me && MISSIONS[G.mi].pace ? .72 : 1) * (e.slow || 1) * (1 + .15 * pk(e, 'swift')) * dt * drag(e);
   if (far <= v || (far < 34 && blocked(x, y))) { if (!blocked(x, y)) { e.x = x; e.y = y; } return true; }
   if (!e.wp || G.t > e.wt || e.wx !== x || e.wy !== y) { e.wp = waypoint(e.x, e.y, x, y); e.wt = G.t + .3; e.wx = x; e.wy = y; }
   let dx = e.wp[0] - e.x, dy = e.wp[1] - e.y; const d = Math.hypot(dx, dy); if (d <= v) { e.wt = 0; if (d < .01) return false; }
@@ -442,7 +444,7 @@ function step(dt) {
     e.cd -= dt;
     if (isS(e)) { if (e.hp > 0) stepStruct(e, dt); continue; }
     if (e.dead) {
-      e.rt -= dt; const b = !G.guest && (homeOf(plr(e)) || (G.sg && !e.s && G.sg.camp));
+      e.rt -= dt; const b = !G.guest && (homeOf(plr(e)) || (G.sg && e.s === G.me && G.sg.camp));
       if (e.rt <= 0 && b) { e.dead = false; e.hp = e.mx; e.x = b.x + (e.s ? -110 : 110); e.y = b.y + 20; emit('tele', { x: e.x, y: e.y, s: e.s, p: plr(e) }); }
       if (e.ab) e.ab = e.ab.map(v => Math.max(0, v - dt)); continue;
     }
@@ -491,9 +493,10 @@ function stepStruct(e, dt) {
   }
 }
 function stepUnit(e, dt) {
-  const hero = e.k === 'hero', c = e.nu ? e.s ? 0 : .5 : comfort(e); e.c = c;
+  const hero = e.k === 'hero', c = e.nu ? e.s === G.me ? .5 : 0 : comfort(e); e.c = c;
+  if (e.daze > G.t) return;           // vom Stoß betäubt
   if (e.k === 'titan') { /* Stein kennt weder Tag noch Nacht */ }
-  else if (c < -.3) { const was = e.hp; e.hp -= (hero ? 5 : 4) * (1 + 2 * Math.max(0, -c - 2)) * (1 - .4 * pk(e, 'skin')) * (e.s === G.me ? easeNow().sky : 1) * (G.sh >= 4 && !e.s ? .5 : 1) * dt; if (G.rec) G.rec.sky[e.s] += was - Math.max(0, e.hp); if (e.hp <= 0) { e.hp = .001; hurt(e, 9, 1 - e.s); return; } }
+  else if (c < -.3) { const was = e.hp; e.hp -= (hero ? 5 : 4) * (1 + 2 * Math.max(0, -c - 2)) * (1 - .4 * pk(e, 'skin')) * (e.s === G.me ? easeNow().sky * (G.sg && MISSIONS[G.mi].heat || 1) : 1) * (G.sh >= 4 && !e.s ? .5 : 1) * dt; if (G.rec) G.rec.sky[e.s] += was - Math.max(0, e.hp); if (e.hp <= 0) { e.hp = .001; hurt(e, 9, 1 - e.s); return; } }
   else if (c > .3 && G.t - e.hit > 4) e.hp = Math.min(e.mx, e.hp + (hero ? 6 : 1.5) * (c > 1.3 ? 1.6 : 1) * dt);
   if (hero) {
     e.ab = e.ab.map(v => Math.max(0, v - dt));
