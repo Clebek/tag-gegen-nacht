@@ -255,13 +255,14 @@ function paintWorld() {
   const rnd = rng(11 + MAP.i * 77), homes = MAP.home.filter(Boolean), nodes = [...homes, ...SOURCES, ...MAP.spots], roads = [], done = new Set();
   if (MAP.solo) for (const w of MAP.ways) for (let i = 1; i < w.length; i++) roads.push(wander(route(w[i - 1], w[i]), rnd)); else
   nodes.forEach((a, i) => nodes.map((b, j) => ({ b, j, d: Math.hypot(a[0] - b[0], a[1] - b[1]) })).filter(q => q.j !== i).sort((p, q) => p.d - q.d).slice(0, 3).forEach(q => { const k = Math.min(i, q.j) + '-' + Math.max(i, q.j); if (!done.has(k) && q.d < 1000) { done.add(k); roads.push(wander(route(a, q.b), rnd)); } }));
+  for (const w of MAP.trails) roads.push(wander(route(...w), rnd));
   const blob = (x, e, k, r) => { x.beginPath(); for (let i = 0; i <= 40; i++) { const t = i / 40 * 6.283, w = k * (1 + .06 * Math.sin(t * 3 + e[0]) + .05 * Math.sin(t * 5 + e[1])); x.lineTo(e[0] + Math.cos(t) * (e[2] * w + r), e[1] + Math.sin(t) * (e[3] * w + r)); } x.closePath(); };
   const paint = dead => {
     const r = rng(5 + MAP.i), c = document.createElement('canvas'); c.width = W * GS; c.height = H * GS; const x = c.getContext('2d'); x.scale(GS, GS); x.lineCap = x.lineJoin = 'round';
     const g = x.createLinearGradient(0, 0, W, H); (dead ? MAP.snow ? ['#9aa0bd', '#8087aa', '#6d7299'] : ['#7d6c78', '#6b5d72', '#5c5068'] : MAP.hue || ['#b9cf6b', '#8fbf72', '#6fae86']).forEach((k, i) => g.addColorStop(i / 2, k)); x.fillStyle = g; x.fillRect(0, 0, W, H);
     const cols = dead ? ['rgba(146,126,130,.3)', 'rgba(70,56,84,.3)', 'rgba(120,100,112,.35)', 'rgba(52,42,70,.25)'] : MAP.cols || ['rgba(214,219,122,.35)', 'rgba(96,160,96,.28)', 'rgba(160,200,110,.4)', 'rgba(74,140,104,.2)'];
-    for (let i = 0; i < 200; i++) blob(x, [r() * W, r() * H, 50 + r() * 140, 30 + r() * 70], .9, 0), x.fillStyle = cols[i % 4], x.fill();
-    if (dead) { x.strokeStyle = 'rgba(44,32,58,.55)'; for (let i = 0; i < 170; i++) { let X = r() * W, Y = r() * H, a = r() * 6.3; x.lineWidth = 1.5 + r() * 2; x.beginPath(); x.moveTo(X, Y); for (let j = 0; j < 5; j++) { a += (r() - .5) * 1.6; X += Math.cos(a) * 22; Y += Math.sin(a) * 13; x.lineTo(X, Y); if (r() < .4) { x.lineTo(X + Math.cos(a + 1) * 16, Y + Math.sin(a + 1) * 10); x.moveTo(X, Y); } } x.stroke(); } }
+    for (let i = 0; i < 200 * W * H / 5.4e6; i++) blob(x, [r() * W, r() * H, 50 + r() * 140, 30 + r() * 70], .9, 0), x.fillStyle = cols[i % 4], x.fill();
+    if (dead) { x.strokeStyle = 'rgba(44,32,58,.55)'; for (let i = 0; i < 170 * W * H / 5.4e6; i++) { let X = r() * W, Y = r() * H, a = r() * 6.3; x.lineWidth = 1.5 + r() * 2; x.beginPath(); x.moveTo(X, Y); for (let j = 0; j < 5; j++) { a += (r() - .5) * 1.6; X += Math.cos(a) * 22; Y += Math.sin(a) * 13; x.lineTo(X, Y); if (r() < .4) { x.lineTo(X + Math.cos(a + 1) * 16, Y + Math.sin(a + 1) * 10); x.moveTo(X, Y); } } x.stroke(); } }
     for (const e of MAP.wood) { blob(x, e, 1, 22); x.fillStyle = dead ? 'rgba(48,36,58,.45)' : 'rgba(44,107,78,.4)'; x.fill(); blob(x, e, .85, 0); x.fillStyle = dead ? 'rgba(40,28,50,.4)' : 'rgba(35,92,72,.42)'; x.fill(); }
     for (const e of MAP.glow) { blob(x, e, 1, 14); x.fillStyle = '#e8c56a'; x.fill(); blob(x, e, .78, 0); x.fillStyle = '#fbe39a'; x.fill(); }
     if (MAP.river) {
@@ -277,15 +278,16 @@ function paintWorld() {
     if (MAP.ice.length) for (let i = 0; i < 260; i++) { let X = r() * W, Y = r() * H, a = r() * 6.3; if (terrAt(X, Y) !== ICE) continue; if (i % 3 === 0) { oval(x, dead ? 'rgba(190,200,230,.25)' : 'rgba(255,255,255,.55)', X, Y, 26 + r() * 50, 7 + r() * 12); continue; } x.strokeStyle = dead ? 'rgba(200,215,245,.4)' : 'rgba(255,255,255,.8)'; x.lineWidth = 1.5 + r() * 2; x.beginPath(); x.moveTo(X, Y); for (let j = 0; j < 4; j++) { a += (r() - .5) * 1.1; X += Math.cos(a) * 34; Y += Math.sin(a) * 18; if (terrAt(X, Y) !== ICE) break; x.lineTo(X, Y); } x.stroke(); }
     for (const e of MAP.isle) { blob(x, e, 1, 8); x.fillStyle = dead ? '#b4bbd4' : '#ffffff'; x.fill(); blob(x, e, .92, 0); x.fillStyle = dead ? '#8389a8' : '#dde9ea'; x.fill(); }
     for (const e of MAP.lake) { for (const [k, q, f] of MAP.lava ? [[1, 18, dead ? '#3b2a30' : '#5d4844'], [1, 2, '#c2431f'], [.76, 0, '#f08a2c'], [.4, 0, '#ffd06a']] : dead ? [[1, 16, '#4b3f4a'], [1, 2, '#2a2438'], [.7, 0, '#352c48']] : [[1, 16, '#d9cf8d'], [1, 2, '#4a9aa3'], [.74, 0, '#6bbcbb']]) { blob(x, e, k, q); x.fillStyle = f; x.fill(); } for (let i = 0; i < 7; i++) { const X = e[0] + (r() - .5) * e[2], Y = e[1] + (r() - .5) * e[3]; line(x, dead ? 'rgba(150,120,190,.25)' : 'rgba(255,255,255,.55)', 3, X, Y, X + 24, Y); } }
-    for (const e of MAP.rock) { blob(x, e, 1, 20); x.fillStyle = dead ? '#4b4055' : '#7d9a62'; x.fill(); }
+    for (const e of MAP.rock) { blob(x, e, 1, 20); x.fillStyle = dead ? '#4b4055' : MAP.sand ? '#c39a5e' : '#7d9a62'; x.fill(); }
     const pave = roads.map((p, i) => paintRoad(x, p, nodes, dead, rng(91 + i * 37)));
     for (const b of MAP.bridges) { x.fillStyle = dead ? '#3a2c3c' : '#7a4a2c'; x.fillRect(b[0] - 82, b[1] - 32, 164, 66); for (let i = 0; i < 12; i++) { x.fillStyle = (dead ? ['#6d5a64', '#7a6670'] : ['#c98e55', '#dba469'])[i % 2]; x.fillRect(b[0] - 80 + i * 13.4, b[1] - 27, 12, 54); } x.fillStyle = dead ? '#4d3d4c' : '#96603a'; x.fillRect(b[0] - 84, b[1] - 36, 168, 8); x.fillRect(b[0] - 84, b[1] + 28, 168, 8); }
+    if (MAP.den) { const e = [...MAP.den, 140, 78]; blob(x, e, 1, 12); x.fillStyle = dead ? 'rgba(40,24,40,.6)' : 'rgba(92,62,48,.5)'; x.fill(); blob(x, e, .85, 0); x.fillStyle = dead ? '#50404e' : '#a08a68'; x.fill(); }
     if (MAP.titan) { const e = [...MAP.titan, 84, 50]; blob(x, e, 1, 8); x.fillStyle = dead ? 'rgba(48,36,58,.5)' : 'rgba(58,104,66,.55)'; x.fill(); blob(x, e, .8, 0); x.fillStyle = dead ? '#5a4d5e' : '#8fb866'; x.fill(); }
     nodes.forEach((n, i) => paintPlaza(x, n, i < homes.length, dead, rng(400 + i * 13))); pave.forEach(f => f());
     return c;
   };
   ground = paint(false); barren = paint(true); decor = [];
-  const onRoad = (x, y) => roads.some(p => p.some(q => Math.abs(q[0] - x) < 34 && Math.abs(q[1] - y) < 28)), off = (x, y) => nodes.some(n => Math.hypot(n[0] - x, (n[1] - y) * 1.4) < 125) || (MAP.titan && Math.hypot(MAP.titan[0] - x, (MAP.titan[1] - y) * 1.3) < 105);
+  const onRoad = (x, y) => roads.some(p => p.some(q => Math.abs(q[0] - x) < 34 && Math.abs(q[1] - y) < 28)), off = (x, y) => nodes.some(n => Math.hypot(n[0] - x, (n[1] - y) * 1.4) < 125) || (MAP.titan && Math.hypot(MAP.titan[0] - x, (MAP.titan[1] - y) * 1.3) < 105) || (MAP.den && Math.hypot(MAP.den[0] - x, (MAP.den[1] - y) * 1.3) < 150) || MAP.chests.some(p => Math.hypot(p[0] - x, p[1] - y) < 45);
   const onRoad2 = (x, y) => roads.some(p => p.some(q => Math.hypot(q[0] - x, q[1] - y) < 24));
   const put1 = (n, x, y, s) => decor.push({ n, x, y, s, d: 1 });
   for (let y = 30; y < H + 10; y += 34) for (let x = 15; x < W; x += 38) {
@@ -295,23 +297,24 @@ function paintWorld() {
     else if (t === GRASS && road) { if (q < .012 && !onRoad2(X, Y)) put1('mile', X, Y, 1); }
     else if (t === GRASS && MAP.snow) { if (q < .03) put1('tree' + i, X, Y, s); else if (q < .06) put1('rock', X, Y, s); else if (q < .066) put1('bone', X, Y, s); }
     else if (t === GRASS && MAP.lava) { if (q < .05) put1('rock', X, Y, s); else if (q < .065) put1('bone', X, Y, s); else if (q < .1) put1('tuft', X, Y, s); }
+    else if (t === GRASS && MAP.sand) { if (q < .03) put1('cactus' + (rnd() * 2 | 0), X, Y, s); else if (q < .05) put1('rock', X, Y, s); else if (q < .06) put1('bone', X, Y, s); else if (q < .085) put1('tuft', X, Y, s); }
     else if (t === GRASS) { if (q < .035) put1('tree' + i, X, Y, s); else if (q < .2) put1('tuft', X, Y, s); else if (q < .34) put1('bloom' + (rnd() * 4 | 0), X, Y, s); else if (q < .36) put1('rock', X, Y, s); else if (q < .4) put1('shroom', X, Y, s); else if (q < .405) put1('bone', X, Y, s); }
-    if ((t === RIVER || t === LAKE) && [[34, 0], [-34, 0], [0, 30], [0, -30]].some(d => terrAt(X + d[0], Y + d[1]) === GRASS) && q < .5) put1('reed', X, Y, s);
+    if ((t === RIVER || t === LAKE) && [[34, 0], [-34, 0], [0, 30], [0, -30]].some(d => terrAt(X + d[0], Y + d[1]) === GRASS) && q < .5 && !MAP.lava) put1('reed', X, Y, s);
   }
-  for (const e of MAP.rock) for (let y = -e[3] + 25; y <= e[3] + 8; y += 38) for (let x = -e[2]; x <= e[2]; x += 58) { const X = x + (rnd() - .5) * 24, Y = y + (rnd() - .5) * 12; if ((X / e[2]) ** 2 + ((Y - 8) / e[3]) ** 2 < .86 && !off(e[0] + X, e[1] + Y - 25)) put1('peak', e[0] + X, e[1] + Y, .62 + rnd() * .4 * (1 - Math.abs(X) / e[2] * .6)); }
+  for (const e of MAP.rock) for (let y = -e[3] + 25; y <= e[3] + 8; y += 38) for (let x = -e[2]; x <= e[2]; x += 58) { const X = x + (rnd() - .5) * 24, Y = y + (rnd() - .5) * 12; if ((X / e[2]) ** 2 + ((Y - 8) / e[3]) ** 2 < .86 && !off(e[0] + X, e[1] + Y - 25)) put1(MAP.sand ? 'mesa' : 'peak', e[0] + X, e[1] + Y, .62 + rnd() * .4 * (1 - Math.abs(X) / e[2] * .6)); }
   if (MAP.old) for (let i = 0; i < 90; i++) { const X = rnd() * W, Y = 60 + rnd() * (H - 80); if (!off(X, Y) && !onRoad(X, Y)) put1('tree' + (i % 3), X, Y, 1); }
   // Wachstum je Zelle: 1 blüht, 0 ist tot
   lifeInit();
 }
-const life = new Float32Array(GW * GH), mask = document.createElement('canvas'); mask.width = GW; mask.height = GH;
-const mc = mask.getContext('2d'), mi = mc.createImageData(GW, GH); let row = 0;
+let life = new Float32Array(GW * GH), mi, row = 0; const mask = document.createElement('canvas'), mc = mask.getContext('2d');
+function lifeSize() { if (mi && mi.width === GW && mi.height === GH) return; life = new Float32Array(GW * GH); mask.width = GW; mask.height = GH; mi = mc.createImageData(GW, GH); row = 0; }
 function lifeGoal(c) {
   const p = mid(c), w = stage && stage.wave; if (w && Math.hypot(w.x - p[0], w.y - p[1]) < w.r) return w.s ? 0 : 1; if (stage && stage.split) return clamp((W / 2 - p[0]) / 300 + .5, 0, 1);
   if (terr[c] === GLOW) return 1; if (stage && stage.grow !== undefined) return clamp(stage.grow * 1.6 - .6 * (p[0] / W * .75 + (c * 7919 % 17) / 17 * .25), 0, 1); return bloomAt(p[0], p[1]); }
-function lifeInit() { for (let c = 0; c < life.length; c++) life[c] = lifeGoal(c); lifeMask(); }
+function lifeInit() { lifeSize(); for (let c = 0; c < life.length; c++) life[c] = lifeGoal(c); lifeMask(); }
 function lifeStep(dt) {              // pro Bild ein Sechstel der Karte
   if (stage) { const v = dt * 1.5; for (let c = 0; c < life.length; c++) { const g = lifeGoal(c), s = v * (.6 + (c * 7919 % 17) / 17 * .8); life[c] = stage.grow !== undefined ? g : life[c] + clamp(g - life[c], -s, s); } return lifeMask(); }   // in Szenen jedes Bild ganz, sonst sieht man Stufen
-  const v = dt * 6 * .32; for (let k = 0; k < 10; k++) { row = (row + 1) % GH; for (let i = 0; i < GW; i++) { const c = row * GW + i, g = lifeGoal(c), s = v * (.6 + (c * 7919 % 17) / 17 * .8); life[c] += clamp(g - life[c], -s, s); } }
+  const v = dt * GH / 10 * .32; for (let k = 0; k < 10; k++) { row = (row + 1) % GH; for (let i = 0; i < GW; i++) { const c = row * GW + i, g = lifeGoal(c), s = v * (.6 + (c * 7919 % 17) / 17 * .8); life[c] += clamp(g - life[c], -s, s); } }
   lifeMask();
 }
 function lifeMask() { for (let c = 0; c < life.length; c++) { const v = life[c]; mi.data[c * 4 + 3] = 255 * (1 - v * v * (3 - 2 * v)); } mc.putImageData(mi, 0, 0); }

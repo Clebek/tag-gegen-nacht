@@ -1,11 +1,11 @@
-/* Verbindung zweier Browser über den eigenen Spielserver bei Cloudflare (server/worker.js), ohne Konto.
+/* Verbindung der Mitspieler über den eigenen Spielserver bei Cloudflare (server/worker.js), ohne Konto.
    Je Code gibt es dort einen Raum. Was eine Seite schickt, reicht der Server an die andere weiter.
    Nach außen sieht es aus wie die Fähigkeit „room“ von claude.ai: Jeder zeigt den anderen ein kleines Objekt (presence), das letzte gilt.
    Deshalb wird bei stockender Leitung nichts aufgestaut, sondern nur der neueste Stand geschickt, und jede Sekunde wiederholt. */
 const LEITUNG = (() => {
   const Q = new URLSearchParams(location.search), local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   // Nur beim Testen auf dem eigenen Rechner: anderer Server (?server=ws://…)
-  const SERVER = local && Q.get('server') || 'wss://tag-gegen-nacht-server.farbschlacht-insel.workers.dev', FASSUNG = 1;
+  const SERVER = local && Q.get('server') || 'wss://tag-gegen-nacht-server.farbschlacht-insel.workers.dev', FASSUNG = 2;
   const GONE = 8000, PACE = 100, PING = 5000, DEAD = 6000, OPENING = 9000, FULL = 16000, NAME = 'tag-gegen-nacht-name', now = () => performance.now();
   const myId = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''), names = new Map();
   let myName = ''; try { myName = localStorage.getItem(NAME) || ''; } catch {}

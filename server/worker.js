@@ -1,10 +1,10 @@
-// Tag gegen Nacht: Spielserver für zwei. Reicht Nachrichten innerhalb eines Raums weiter, kennt keine Spielregeln und speichert nichts.
+// Tag gegen Nacht: Spielserver für zwei bis vier. Reicht Nachrichten innerhalb eines Raums weiter, kennt keine Spielregeln und speichert nichts.
 // Adresse: wss://…/raum/CODE?v=FASSUNG&id=KENNUNG
-// An die Browser: „KENNUNG|Nachricht“ vom Gegenüber, „!weg|KENNUNG“, wenn es geht, und „pong“ auf „ping“.
+// An die Browser: „KENNUNG|Nachricht“ von einem anderen im Raum, „!weg|KENNUNG“, wenn es geht, und „pong“ auf „ping“.
 // Nur Seiten mit derselben Fassung treffen sich. Wer das Protokoll ändert, zählt FASSUNG in gemeinsam/verbindung.js hoch.
 import { DurableObject } from 'cloudflare:workers';
 
-const MAX = 4, CHARS = 20000, HOSTS = /^https:\/\/clebek\.github\.io$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const MAX = 7, CHARS = 20000, HOSTS = /^https:\/\/clebek\.github\.io$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 export default {
   async fetch(req, env) {

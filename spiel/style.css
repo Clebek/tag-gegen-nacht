@@ -139,3 +139,12 @@ body.dark{--paper:#ece4fb;--ink:#22104a;--sun:#b79bff;--mist:#cfe9ee}
 #dShare{width:100%;min-height:54px;margin-bottom:10px;font-size:20px;font-weight:800;background:var(--sun);box-shadow:0 4px 0 #b5711a}
 
 #mFoot{margin:16px 0 0;font-size:14px;line-height:1.35}#mFoot a{color:inherit}
+/* Weite Karten im Menü: eine je Zeile, mit einem Satz dazu */
+#mBig{display:grid;gap:6px;margin-top:-8px}#mBig span{height:auto;min-height:44px;padding:7px 12px;text-align:center;line-height:1.2}#mBig small{display:block;font-size:14px;font-weight:500}
+
+/* Zwei gegen zwei */
+#bars.four{grid-template:auto auto/1fr 1fr;grid-auto-flow:column}#bars.four .hpb{min-width:0}#bars.four span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dMode{margin-bottom:6px}#dModeT{margin:0 0 14px;line-height:1.35}#dSet label.off{opacity:.45}
+#dSeats{display:grid;grid-template:auto repeat(2,auto)/1fr 1fr;grid-auto-flow:column;gap:8px;margin:6px 0 16px;text-align:left}#dSeats h3{margin:0;font-size:17px;font-weight:800}
+#dSeats button{min-height:58px;padding:8px 12px;text-align:left;background:#fffaf0;border-left:7px solid var(--c);overflow:hidden}#dSeats button:disabled{opacity:1}#dSeats b{display:block;font-size:18px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dSeats span{font-size:14px;font-weight:500}#dSeats .free{background:var(--mist)}
+#dGo{width:100%;min-height:54px;margin-bottom:10px;font-size:20px;font-weight:800;background:var(--sun);box-shadow:0 4px 0 #b5711a}#dLv{text-align:left;flex-wrap:wrap}
