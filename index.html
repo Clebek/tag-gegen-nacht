@@ -7,6 +7,7 @@
 <meta name="description" content="Echtzeit-Strategiespiel im Browser: Die Mächte des Tages gegen die der Nacht. Allein gegen den Computer, zu zweit oder zwei gegen zwei über einen Link.">
 <link rel="icon" href="../icon.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preload" href="../gemeinsam/schrift/grenze-gotisch-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../gemeinsam/schrift/schrift.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -69,7 +70,7 @@
 <div id="hold" hidden><div><h2 id="hTit"></h2><p id="hTxt" role="status"></p><button id="hGo">Weiterspielen</button><button id="hBot" hidden></button><button id="hCtrl">Steuerung</button><button id="hMus">Musik</button><button id="hGive">Aufgeben</button><button id="hOut">Partie verlassen</button></div></div>
 <p id="toast" role="status"></p>
 
-<main id="menu">
+<main id="menu" hidden>
   <div id="card">
     <h1 id="mTitle">Tag gegen Nacht</h1>
     <p id="mText">Zwei Mächte, ein Land. Führe deinen Helden, baue ein Netz aus Energie und zerstöre das Basislager deines Gegners.</p>
@@ -148,10 +149,11 @@
 
 <div id="talk" hidden><div id="tBox"><canvas id="tFace" width="240" height="240" aria-hidden="true"></canvas><div><b id="tWho"></b><p id="tText" aria-live="polite"></p></div></div><div id="tBtns"><button id="tSkip">Überspringen</button><button id="tNext">Weiter</button></div></div>
 
-<div id="cine" hidden>
-  <h2 id="cTit"></h2>
-  <p id="cap" aria-live="polite"></p>
-  <div id="iStart"><button id="iPlay">Vorspann ansehen</button><button id="iSkip">Direkt ins Spiel</button></div>
+<!-- Startbild steht schon da, während die Skripte laden. Die Knöpfe blendet gate() in ui.js ein, wenn das Spiel bereit ist -->
+<div id="cine" class="gate">
+  <h2 id="cTit">Tag gegen Nacht</h2>
+  <p id="cap" aria-live="polite">Ein Kampf, so alt wie die Welt</p>
+  <div id="iStart" hidden><button id="iPlay">Vorspann ansehen</button><button id="iSkip">Direkt ins Spiel</button></div>
   <button id="cSkip" hidden>Überspringen</button>
 </div>
 <script src="../gemeinsam/map.js"></script>
