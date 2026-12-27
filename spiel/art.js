@@ -301,7 +301,7 @@ function paintWorld() {
     else if (t === GRASS) { if (q < .035) put1('tree' + i, X, Y, s); else if (q < .2) put1('tuft', X, Y, s); else if (q < .34) put1('bloom' + (rnd() * 4 | 0), X, Y, s); else if (q < .36) put1('rock', X, Y, s); else if (q < .4) put1('shroom', X, Y, s); else if (q < .405) put1('bone', X, Y, s); }
     if ((t === RIVER || t === LAKE) && [[34, 0], [-34, 0], [0, 30], [0, -30]].some(d => terrAt(X + d[0], Y + d[1]) === GRASS) && q < .5 && !MAP.lava) put1('reed', X, Y, s);
   }
-  for (const e of MAP.rock) for (let y = -e[3] + 25; y <= e[3] + 8; y += 38) for (let x = -e[2]; x <= e[2]; x += 58) { const X = x + (rnd() - .5) * 24, Y = y + (rnd() - .5) * 12; if ((X / e[2]) ** 2 + ((Y - 8) / e[3]) ** 2 < .86 && !off(e[0] + X, e[1] + Y - 25)) put1(MAP.sand ? 'mesa' : 'peak', e[0] + X, e[1] + Y, .62 + rnd() * .4 * (1 - Math.abs(X) / e[2] * .6)); }
+  if (MAP.town) for (const e of MAP.rock) put1('house', e[0], e[1] + e[3] * .55, 1.1); else for (const e of MAP.rock) for (let y = -e[3] + 25; y <= e[3] + 8; y += 38) for (let x = -e[2]; x <= e[2]; x += 58) { const X = x + (rnd() - .5) * 24, Y = y + (rnd() - .5) * 12; if ((X / e[2]) ** 2 + ((Y - 8) / e[3]) ** 2 < .86 && !off(e[0] + X, e[1] + Y - 25)) put1(MAP.sand ? 'mesa' : 'peak', e[0] + X, e[1] + Y, .62 + rnd() * .4 * (1 - Math.abs(X) / e[2] * .6)); }
   if (MAP.old) for (let i = 0; i < 90; i++) { const X = rnd() * W, Y = 60 + rnd() * (H - 80); if (!off(X, Y) && !onRoad(X, Y)) put1('tree' + (i % 3), X, Y, 1); }
   // Wachstum je Zelle: 1 blüht, 0 ist tot
   lifeInit();
@@ -322,6 +322,7 @@ const lifeAt = (x, y) => life[cellOf(x, y)];
 
 /* ---------- Gesichter der Kampagne ---------- */
 function portrait(x, w, S) {         // Brustbild in einem Quadrat der Kantenlänge S
+  if (nyraFace(x, w, S)) return;
   x.save(); x.scale(S / 120, S / 120); x.lineCap = x.lineJoin = 'round'; const dark = w === 'vael' || w === 'nyra';
   const g = x.createLinearGradient(0, 0, 0, 120); (dark ? ['#4a2f8e', '#1a0c3a'] : w === 'corvin' ? ['#f2c14e', '#9a4a24'] : w === 'tilo' ? ['#7fb7a4', '#35625e'] : ['#ffb84a', '#b8452c']).forEach((c, i) => g.addColorStop(i, c)); x.fillStyle = g; x.fillRect(0, 0, 120, 120);
   const skin = w === 'aurel' ? '#e6a877' : w === 'tilo' ? '#c98a5e' : w === 'corvin' ? '#dba57e' : '#8d86bd', low = w === 'aurel' ? '#c9834f' : w === 'tilo' ? '#a66b42' : w === 'corvin' ? '#b97f59' : '#665d9a';

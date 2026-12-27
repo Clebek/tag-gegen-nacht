@@ -104,17 +104,17 @@ function freeze() {                  // Eisfläche mit den offenen Löchern neu 
   const h = (G.sg && G.sg.holes) || []; for (let c = 0; c < terr.length; c++) if (ice0[c]) { const p = mid(c); terr[c] = h.some(q => Math.hypot(q.x - p[0], q.y - p[1]) < HOLE - 12) ? LAKE : ICE; } fields.clear();
 }
 
-/* ---------- Streifen im Wald: sehen weit auf der Lichtung und kaum zwischen den Bäumen ---------- */
-const sightOn = t => terrAt(t.x, t.y) === WOOD ? HIDE : SIGHT;
+/* ---------- Streifen: sehen weit auf der Lichtung und kaum zwischen den Bäumen. Wer die Nacht spielt, wird im Dunkeln erst spät gesehen ---------- */
+const sightOn = t => terrAt(t.x, t.y) === WOOD ? HIDE : !G.me ? SIGHT : lightAt(t.x, t.y) > -.4 ? 200 : 90;
 function sneakTick(dt) {
-  const g = G.sg, h = heroOf(0), us = [...armyOf(0), h].filter(live); if (h.dead && !g.down) { g.falls++; if (g.falls < 4) chat('tilo', ['', 'Aurel! Das letzte Irrlicht holt sie zurück.', 'Schon wieder! Halte dich an die Bäume.', 'Noch einmal schafft das Irrlicht es nicht!'][g.falls]); } g.down = h.dead;
+  const g = G.sg, h = heroOf(G.me), us = [...armyOf(G.me), h].filter(live); if (h.dead && !g.down) { g.falls++; if (!g.c && g.falls < 4) chat('tilo', ['', 'Aurel! Das letzte Irrlicht holt sie zurück.', 'Schon wieder! Halte dich an die Bäume.', 'Noch einmal schafft das Irrlicht es nicht!'][g.falls]); } g.down = h.dead;
   if ((g.sn = (g.sn || 0) - dt) > 0) return; const D = .2; g.sn = D;
   for (const p of g.pat) {
-    const m = p.ids.map(i => byId.get(i)).filter(live); if (!m.length) { p.gone = 1; continue; }
+    const m0 = p.ids.map(i => byId.get(i)).filter(live), m = m0.filter(e => !(e.daze > G.t)); if (!m0.length) p.gone = 1; if (!m.length) { p.see = p.al = 0; for (const e of m0) e.al = 0; continue; }
     let d = 1e9, t = null; for (const u of us) for (const e of m) { const q = dist(u, e), r = q / sightOn(u); if (r < d) { d = r; t = u; } }
     const was = p.al; if (m.some(e => G.t - e.hit < .6)) p.see = 1;
     if (p.al) { if (t && d < 1.35) p.al = G.t + 5; else if (G.t > p.al) p.al = 0; }
-    else { p.see = clamp(p.see + (d < 1 ? D * (d < .5 ? 2.2 : 1.1) : -D * .6), 0, 1); if (p.see >= 1) { p.al = G.t + 6; emit('spot', m[0]); if (!g.warn) { g.warn = 1; chat('tilo', 'Sie haben uns gesehen! Zurück zwischen die Bäume!'); } } }
+    else { p.see = clamp(p.see + (d < 1 ? D * (d < .5 ? 2.2 : 1.1) : -D * .6), 0, 1); if (p.see >= 1) { p.al = G.t + 6; emit('spot', m[0]); if (!g.warn && !g.c) { g.warn = 1; chat('tilo', 'Sie haben uns gesehen! Zurück zwischen die Bäume!'); } } }
     if (!!was !== !!p.al) for (const e of m) { e.al = p.al ? 1 : 0; e.o = null; e.tg = 0; } if (!p.al && was) p.see = 0;
     if (p.al) { if (t && d < 1.35) { const f = m.filter(e => !e.tg && !(e.o && Math.hypot(e.o.x - t.x, e.o.y - t.y) < 90)); if (f.length) order(f, { t: 'move', x: t.x, y: t.y }); } continue; }
     if (!m.some(e => e.o)) { if (p.wait > G.t) continue; if (p.wait) { p.wait = 0; p.i = (p.i + 1) % p.path.length; order(m, { t: 'move', x: p.path[p.i][0], y: p.path[p.i][1] }); } else p.wait = G.t + 2.2; }
@@ -145,6 +145,6 @@ function corvinTick(dt) {
 function sagaSky(t) { const k = G.sg && G.sg.sky; if (!k || G.t >= k.b || Math.abs(t - G.t) > .01) return null; return k; }
 function sagaHint() {                // Hinweis in der Kopfzeile, geht dem allgemeinen Text vor
   const g = G.sg; if (g.crk && g.crk.some(c => c.me && c.v > .1)) return 'Das Eis knackt! Verteile deine Einheiten.';
-  if (g.pat) { if (g.pat.some(p => p.al && !p.gone)) return 'Entdeckt! Versteck dich zwischen den Bäumen, bis sie aufgeben.'; if (g.pat.some(p => p.see > .15 && !p.gone)) return 'Eine Streife wird aufmerksam. Zieh dich zurück.'; }
-  if (g.beam !== undefined && G.t - (heroOf(0).glare || -9) < .5) return 'Das grelle Licht verbrennt dich! Such Schatten.'; return '';
+  if (g.pat) { if (g.pat.some(p => p.al && !p.gone)) return g.c ? 'Entdeckt! Zurück ins Dunkle, bis sie aufgeben.' : 'Entdeckt! Versteck dich zwischen den Bäumen, bis sie aufgeben.'; if (g.pat.some(p => p.see > .15 && !p.gone)) return 'Eine Streife wird aufmerksam. Zieh dich zurück.'; }
+  if (g.beam !== undefined && G.t - (heroOf(G.me).glare || -9) < .5) return 'Das grelle Licht verbrennt dich! Such Schatten.'; return '';
 }

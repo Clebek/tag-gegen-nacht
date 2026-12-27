@@ -19,6 +19,10 @@ Es gibt keinen Bauschritt. Zum Ausprobieren auf dem eigenen Rechner genügt ein 
 
 Drachenhorst, Dünenmeer und Krakensee sind gut doppelt so groß wie die übrigen Karten und haben eigene Bewohner. Die Karten stehen in `gemeinsam/weite.js`, die Regeln der Bewohner in `gemeinsam/wild.js`, ihre Bilder in `spiel/wild-art.js`. Jede dieser Karten hat zwei Startplätze je Seite (`starts`). Die realistischen Fassungen laden sie nicht.
 
+## Kampagnen
+
+„Die gestohlene Sonne“ steht in `gemeinsam/saga.js` und `gemeinsam/saga2.js`, „Nyras Weg“ in `spiel/nyra.js` (Karten, Kapitel, Regeln, Liste aller Kampagnen) und `spiel/nyra-draw.js` (Bilder). In Nyras Weg führt der Spieler die Nacht, und Gespräche können Entscheidungen enthalten. Neue Karten und Kapitel gehören immer ans Ende der Listen, damit alte Spielstände passen.
+
 ## Zu zweit
 
 Einer eröffnet die Partie und schickt den Link. Ein Konto braucht niemand. Beide Browser verbinden sich über `gemeinsam/verbindung.js` mit einem kleinen eigenen Server bei Cloudflare, der die Nachrichten zwischen ihnen weiterreicht. Er kennt keine Spielregeln und speichert nichts. Die Regeln rechnet der Browser dessen, der die Partie eröffnet hat (`gemeinsam/net.js`).

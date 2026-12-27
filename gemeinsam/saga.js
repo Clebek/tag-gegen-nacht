@@ -20,7 +20,7 @@ MAPS.push(
     rock: [[830, 900, 150, 170], [1260, 880, 110, 140], [1760, 830, 190, 160], [1330, 160, 140, 90], [2330, 1010, 100, 130], [1560, 1660, 230, 90], [2620, 260, 170, 110], [480, 1650, 190, 90]],
     river: [[1160, -60], [1010, 260], [1060, 560], [1060, 900], [1230, 1180], [1190, 1500], [1260, 1860]], bridges: [[1030, 520], [1230, 1230]], lake: [[2050, 640, 90, 60], [2480, 1500, 170, 80]], wood: [[1450, 620, 110, 80], [1820, 1180, 100, 70], [420, 560, 80, 60], [2420, 480, 90, 60]], glow: [[1470, 1330, 70, 50]], hue: ['#d6c878', '#b7bd72', '#9bb27c'], cols: ['rgba(235,220,140,.35)', 'rgba(150,150,90,.25)', 'rgba(205,200,120,.35)', 'rgba(120,130,90,.2)'] }
 );
-const isSaga = () => !!G && !!G.sg, night = () => G.ents.filter(e => e.s === 1 && !isS(e) && live(e)), near2 = (p, r, f) => G.ents.filter(e => live(e) && f(e) && Math.hypot(e.x - p.x, e.y - p.y) < r);
+const isSaga = () => !!G && !!G.sg, night = () => G.ents.filter(e => e.s === 1 - G.me && !isS(e) && live(e)), near2 = (p, r, f) => G.ents.filter(e => live(e) && f(e) && Math.hypot(e.x - p.x, e.y - p.y) < r);
 const chat = (w, t) => emit('chat', { w, t });
 const band = (s, x, y, ks, o = {}) => ks.map((k, i) => { const q = spot(i, 1.1), [X, Y] = freeSpot(x + q[0], y + q[1]), e = add(k, s, X, Y); return Object.assign(e, o); });
 const pt = (k, x, y, need = 3, o = {}) => ({ k, x, y, t: 0, need, done: false, ...o });
@@ -85,28 +85,29 @@ const RISE = [
   { dmg: 1, sky: .86, plus: 1.14, tough: 1.26, every: .84, more: 3 },    // 9 Der Sonnenturm
   { dmg: 1.02, sky: .9, plus: 1.13, tough: 1.26, every: .92, more: 2 }   // 10 Der erste Morgen (schon von sich aus das schwerste, deshalb weniger Zugabe)
 ], RISE0 = 4, EXTRA = ['blade', 'archer', 'breaker'];
-const rise = () => (G.sg && G.sg.up && RISE[G.sg.n - RISE0]) || null;   // up fehlt in älteren Spielständen: die laufen unverändert weiter
+const rise = () => (G.sg && G.sg.up && !G.sg.c && RISE[G.sg.n - RISE0]) || null;   // up fehlt in älteren Spielständen: die laufen unverändert weiter
 const GIFTS = ['', 'Aurels Laterne leuchtet jetzt deutlich weiter.', 'Türme und Lager kosten 20 % weniger.', 'Zenit steht dir ab jetzt auf jeder Heldenstufe offen.'];
-function sagaSetup(M, hero) {
-  G.sg = { n: M.saga, up: 1, pts: [], creep: null, wave: 0, wt: M.waves ? M.waves.first : 0, camp: null, said: [] }; G.sh = M.sh; const h = heroOf(0);
+function sagaSetup(M, hero) {        // Der Spieler führt G.me, in „Die gestohlene Sonne“ immer den Tag. sg.c: Nummer der Kampagne, fehlt in der ersten
+  const me = G.me;
+  G.sg = { n: M.saga, ...(M.c ? { c: M.c } : {}), up: 1, pts: [], creep: null, wave: 0, wt: M.waves ? M.waves.first : 0, camp: null, said: [] }; G.sh = M.sh; const h = heroOf(me);
   if (hero) { h.lv = hero.lv; h.xp = hero.xp; h.pk = { ...hero.pk }; h.pend = hero.pend || 0; h.mx = h.hp = 420 + 15 * (h.lv - 1) + 100 * pk(h, 'life'); offer(h); }
-  if (!MAP.home[0]) { const w = MAP.way[0]; h.x = w[0] + 60; h.y = w[1]; } M.setup(); index(); network(0);
+  if (!MAP.home[me]) { const w = MAP.way[0]; h.x = w[0] + (me ? -60 : 60); h.y = w[1]; } M.setup(); index(); network(0);
 }
 const locked = p => !!p.lock && G.sg.pts.some(q => q.k === (p.lock === true ? 'heart' : p.lock) && !q.done);   // lock: Art der Punkte, die zuerst geschafft sein müssen
 function sagaStep(dt) {
-  const g = G.sg, M = MISSIONS[G.mi], h = heroOf(0), W0 = M.waves; if (g.creep) { const c = g.creep; if (G.t > 5) c.x += (c.v + G.t * c.a) * dt; const n = G.zones.length; G.zones = G.zones.filter(z => z.end < 1e11 || z.x > c.x - 60); if (n !== G.zones.length) G.net = 0; }
+  const g = G.sg, M = MISSIONS[G.mi], me = G.me, h = heroOf(me), W0 = M.waves; if (g.creep) { const c = g.creep; if (G.t > 5) c.x += (c.v + G.t * c.a) * dt; const n = G.zones.length; G.zones = G.zones.filter(z => z.end < 1e11 || z.x > c.x - 60); if (n !== G.zones.length) G.net = 0; }
   for (const p of g.pts) {
-    if (p.done || p.k === 'gate' || p.k === 'fire' || p.need >= 1e9 || p.k === 'city') continue; p.on = live(h) && dist(h, p) < 105 && !locked(p); p.bad = p.on && near2(p, 190, e => e.s === 1 && !(e.pa && !e.al)).length > 0;
-    if (p.on && !p.bad) { if ((p.t += dt) >= p.need) { p.done = true; G.net = 0; emit('woke', { x: p.x, y: p.y, s: 0 }); if (M.wake) M.wake(p); } } else p.t = Math.max(0, p.t - dt);
+    if (p.done || p.k === 'gate' || p.k === 'fire' || p.need >= 1e9 || p.k === 'city') continue; p.on = live(h) && dist(h, p) < 105 && !locked(p); p.bad = p.on && near2(p, 190, e => e.s === 1 - me && !(e.pa && !e.al)).length > 0;
+    if (p.on && !p.bad) { if ((p.t += dt) >= p.need) { p.done = true; G.net = 0; emit('woke', { x: p.x, y: p.y, s: me }); if (M.wake) M.wake(p); } } else p.t = Math.max(0, p.t - dt);
   }
   if (W0 && g.wave < W0.n && (g.wt -= dt) <= 0) {
-    const at = W0.from ? W0.from() : W0.at; const u = rise(); g.wt = W0.every * (u ? u.every : 1); if (at.length && night().length < 24) { const k = W0.mk(g.wave).concat(u ? EXTRA.slice(0, Math.min(u.more, g.wave / 2 | 0)) : []), p = at[g.wave % at.length]; band(1, ...p, k, { ...(W0.o ? W0.o() : {}), w: 1 }); if (M.onWave) M.onWave(g.wave); g.wave++; }
+    const at = W0.from ? W0.from() : W0.at; const u = rise(); g.wt = W0.every * (u ? u.every : 1); if (at.length && night().length < 24) { const k = W0.mk(g.wave).concat(u ? EXTRA.slice(0, Math.min(u.more, g.wave / 2 | 0)) : []), p = at[g.wave % at.length]; band(1 - me, ...p, k, { ...(W0.o ? W0.o() : {}), w: 1 }); if (M.onWave) M.onWave(g.wave); g.wave++; }
   }
   if (M.tick) M.tick(dt);
   if ((g.chk = (g.chk || 0) - dt) > 0) return; g.chk = 1;
   for (const [i, s] of (M.says || []).entries()) if (!g.said[i] && s[0]()) { g.said[i] = 1; chat(s[1], s[2]); }
-  const goals = G.ents.filter(e => e.s === 0 && isS(e) && live(e) && !(e.bk && !e.on)); if (!goals.length && live(h)) goals.push(h);
+  const goals = G.ents.filter(e => e.s === me && isS(e) && live(e) && !(e.bk && !e.on)); if (!goals.length && live(h)) goals.push(h);
   for (const e of night()) if (e.w && !e.o && !e.tg && goals.length) { const t = goals.reduce((a, b) => dist(b, e) < dist(a, e) ? b : a); order([e], { t: 'move', x: t.x + (Math.random() - .5) * 90, y: t.y + 30 }); }
-  const why = M.lost && M.lost(); if (why && G.over === null) { G.why = why; G.over = 1; sample(); emit('over', { win: 1 }); }
+  const why = M.lost && M.lost(); if (why && G.over === null) { G.why = why; G.over = 1 - me; sample(); emit('over', { win: 1 - me }); }
 }
 MAPS[MAP0].spots = MAPS[MAP0].way.slice(1); MAPS[MAP0 + 1].spots = [[760, 1130], [1330, 1450], [1420, 470], [2140, 1060], [2690, 380], [260, 1500]]; MAPS[MAP0 + 2].spots = [[780, 380], [1480, 940], [2140, 1480], [2350, 380], [2700, 1000]]; MAPS[MAP0 + 4].spots = [[2720, 900]];
