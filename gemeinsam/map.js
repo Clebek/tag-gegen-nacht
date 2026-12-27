@@ -51,6 +51,8 @@ function smooth(p) {                 // Catmull-Rom, damit der Fluss rund verlä
     for (let t = 0; t < 1; t += .125) o.push([0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t))); }
   o.push(p[p.length - 1]); return o;
 }
+// Spieler: 0 Tag, 1 Nacht, im Teamspiel dazu 2 Tag und 3 Nacht. Was dem zweiten Spieler einer Seite gehört, trägt b: 1
+const plr = e => e.s > 1 ? -1 : e.s + (e.b ? 2 : 0), isOf = (e, p) => e.s === (p & 1) && !!e.b === p > 1;
 const cellOf = (x, y) => Math.max(0, Math.min(GH - 1, y / CELL | 0)) * GW + Math.max(0, Math.min(GW - 1, x / CELL | 0));
 const terrAt = (x, y) => terr[cellOf(x, y)];
 const wall = t => t === ROCK || t === LAKE;

@@ -1,12 +1,12 @@
 // Computergegner. Er nutzt dieselben Befehle und Kosten wie der Spieler und kann beide Seiten führen.
 const PEER = { army: 26, camps: 9, think: 1, first: 100, wave: 7, up: true };   // falls der Computer im Test auch die Spielerseite führt
-function ai(s, dt) {
-  const m = G.ai[s]; m.next = (m.next ?? 1) - dt; if (m.next > 0) return;
-  const E = s === G.me ? PEER : EASE[G.diff]; m.next = E.think;
-  const base = baseOf(s), h = heroOf(s); if (!base) return;
-  const mine = G.ents.filter(e => isS(e) && e.s === s), foe = G.ents.filter(e => isS(e) && e.s === 1 - s && !shielded(e)), army = armyOf(s), foes = G.ents.filter(e => !isS(e) && e.s === 1 - s && live(e));
-  const sign = s ? -1 : 1, good = sign * baseSun(G.t) > 0, left = phaseLeft(G.t), money = purse(s);
-  const enemyBase = baseOf(1 - s) || foe[0] || { x: W - 200, y: H / 2 };
+function ai(p, dt) {                 // p: Spieler. Im Teamspiel führt der Computer auch freie Plätze
+  const s = p & 1, bot = G.bots && G.bots[p], D = bot ?? G.diff, m = G.ai[p] || (G.ai[p] = {}); m.next = (m.next ?? 1) - dt; if (m.next > 0) return;
+  const E = bot !== undefined ? { ...EASE[bot], army: Math.min(22, EASE[bot].army) } : s === G.me ? PEER : EASE[G.diff]; m.next = E.think;
+  const base = baseOf(p) || (G.team && baseOf(p ^ 2)), h = heroOf(p); if (!base || !h) return;
+  const mine = G.ents.filter(e => isS(e) && isOf(e, p)), foe = G.ents.filter(e => isS(e) && e.s === 1 - s && !shielded(e)), army = armyOf(p), foes = G.ents.filter(e => !isS(e) && e.s === 1 - s && live(e));
+  const sign = s ? -1 : 1, good = sign * baseSun(G.t) > 0, left = phaseLeft(G.t), money = purse(p);
+  const enemyBase = foe.filter(e => e.k === 'base').sort((a, b) => dist(a, base) - dist(b, base))[0] || foe[0] || { x: W - 200, y: H / 2 };
 
   if (h.offer) choose(h, Math.random() * 2 | 0);
 
@@ -26,7 +26,7 @@ function ai(s, dt) {
   } else m.flee = false;
 
   // Ausbauen: getrennte Lager wieder anbinden, dann die nächste Quelle erschließen
-  const want = Math.min(E.army, 4 + G.t / 60 * (1.2 + G.diff * .8) + G.comps[base.comp]?.ids.length);
+  const want = Math.min(E.army, 4 + G.t / 60 * (1.2 + D * .8) + G.comps[base.comp]?.ids.length);
   let plan = nextBuild(s, base, mine, foe); if (plan && !plan.fix && mine.filter(isC).length > E.camps) plan = null;
   const slow = mine.filter(isC).length < 2 + G.t / 100;      // Ausbau hinkt hinterher: dafür sparen
   const poor = army.length < (slow ? want * .55 : want);
@@ -48,7 +48,7 @@ function ai(s, dt) {
   if (camps.length && money > save + 20 && army.length < E.army && (poor || army.length < want + 2 || money > 240)) {
     const cnt = k => army.filter(e => e.k === k).length;
     const front = camps.find(e => e.comp === base.comp), k = front && st(front) && cnt('rider') < army.length * .25 ? 'rider' : cnt('breaker') < army.length * .2 - .5 ? 'breaker' : cnt('archer') < army.length * .4 ? 'archer' : 'blade';
-    if (E.up && G.lvl[s] < 3 && G.t > 150 + 70 * (2 - G.diff) && army.length > want * .8 && money > UPCOST[G.lvl[s]]) upgrade(s);
+    if (E.up && G.lvl[p > 1 ? p + 1 : p] < 3 && G.t > 150 + 70 * (2 - D) && army.length > want * .8 && money > UPCOST[G.lvl[p > 1 ? p + 1 : p]]) upgrade(p);
     else { const c = camps.filter(e => e.comp === base.comp && e.q.length < 2)[0]; if (c && avail(c.comp) >= DEF[k].cost) train(c, k); }
   }
 
@@ -60,7 +60,8 @@ function ai(s, dt) {
 
   // Truppe: verteidigen, sammeln, in der eigenen Tageszeit angreifen
   const front = camps[0] || base, home = { x: front.x + sign * 90, y: front.y + 20 };
-  const threat = foes.map(f => ({ f, d: Math.min(...mine.map(e => dist(e, f))) })).filter(q => q.d < 330).sort((a, b) => a.d - b.d)[0];
+  const watch = G.team ? [...mine, ...G.ents.filter(e => e.k === 'base' && e.s === s && !isOf(e, p))] : mine;   // auch dem Partner beistehen
+  const threat = foes.map(f => ({ f, d: Math.min(...watch.map(e => dist(e, f))) })).filter(q => q.d < 330).sort((a, b) => a.d - b.d)[0];
   const weak = foes.length * 2 + 3 < army.length;   // klar überlegen: früher nachsetzen
   const size = weak ? 7 : Math.min(18, E.army * .8, E.wave + G.t / 60), big = army.length >= 22;
   const team = live(h) && !m.flee && h.hp > h.mx * .5 ? [...army, h] : army;

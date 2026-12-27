@@ -2,10 +2,12 @@
 const $ = i => document.getElementById(i), cv = $('view'), cx = cv.getContext('2d'), lc = document.createElement('canvas'), lx = lc.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, KEY = 'tag-gegen-nacht-1', DUELL = 'tag-gegen-nacht-duell-1';   // DUELL: hier lagen die Spielstände, als „Zu zweit“ noch eine eigene Seite war
 try { const g = localStorage.getItem(DUELL); if (g && !localStorage.getItem(KEY)) localStorage.setItem(KEY, g); localStorage.removeItem(DUELL); } catch {}
-let ME = 0;                          // Seite des Spielers: 0 Tag, 1 Nacht
+let ME = 0, PL = 0;                  // Seite des Spielers: 0 Tag, 1 Nacht. PL: Spieler, im Teamspiel 0 bis 3
+const my = e => isOf(e, PL), TINT = ['#ffc92e', '#a98bff', '#ff8f4a', '#4fc3ff'], HOME2 = ['Solanth', 'Umbrath'], tint = e => TINT[plr(e)] || '#8fce5a';   // Farbe je Spieler
 const own = (d, n) => ME ? n : d;    // Text je Seite
 const HOME = { get 0() { return isSaga() ? 'Morgenwacht' : 'Heliodor'; }, get 1() { return isSaga() ? 'Nacht' : 'Nyxgard'; } };   // Namen der beiden Basislager
-const NAMES = { get base() { return HOME[ME]; }, camp: 'Lager', tower: 'Turm' };
+const homeName = p => p > 1 ? HOME2[p & 1] : HOME[p & 1];
+const NAMES = { get base() { return homeName(PL); }, camp: 'Lager', tower: 'Turm' };
 const UNITS = { blade: [['Sonnenklinge', 'Nachtklinge'], 'Nahkampf'], archer: [['Strahlschütze', 'Schattenschütze'], 'Fernkampf'], breaker: [['Morgenbrecher', 'Mondbrecher'], 'gegen Gebäude'], rider: [['Sonnenreiter', 'Nachtmahr'], 'schnell, stark'] };
 const art = e => { if (e.bk) return 'beacon' + +!!e.on; const n = (e.k === 'nyra' || e.k === 'corvin' ? 'hero' : e.k) + (e.sk ?? e.s) + (isC(e) && st(e) ? '_' + st(e) : ''); return e.gd ? gild(n) : n; };   // Bild passend zur Ausbaustufe
 let vw = 1, vh = 1, dpr = 1, cam = { x: 450, y: 900, z: .7 }, follow = true, paused = true, started = false;
@@ -28,7 +30,7 @@ emit = (k, d) => {
   NET.overhear(k, d);
   if (k === 'hit') {
     const e = d.e;
-    if (e.s === ME && isS(e) && clock - alarm > 7) { alarm = clock; pings.push({ x: e.x, y: e.y, l: 5 }); toast(NAMES[e.k] + ' wird angegriffen'); snd('alarm', 330, 220, .4, 'square', .04); }
+    if (e.s === ME && isS(e) && (my(e) || e.k === 'base') && clock - alarm > 7) { alarm = clock; pings.push({ x: e.x, y: e.y, l: 5 }); toast(my(e) ? NAMES[e.k] + ' wird angegriffen' : `${NET.who(plr(e))} braucht Hilfe: ${homeName(plr(e))} wird angegriffen`); snd('alarm', 330, 220, .4, 'square', .04); }
     return;
   }
   const at = d.e || d.u || d;
@@ -37,16 +39,17 @@ emit = (k, d) => {
   if (k === 'crack') { if (seen(d)) snd('crack', 900, 160, .25, 'square', .05); return; }
   if (k === 'splash') { if (seen(d)) { burst(d.x, d.y, 1, 26, 190); snd('splash', 240, 50, .7, 'sawtooth', .09); } return; }
   if (k === 'spot') { pings.push({ x: d.x, y: d.y, l: 3 }); toast('Eine Streife hat dich entdeckt!'); snd('alarm', 330, 220, .4, 'square', .04); return; }
-  if (k === 'leave') return toast(d.s === ME ? 'Der Steinhirsch kehrt in die Berge zurück' : 'Der Steinhirsch verlässt deinen Gegner');
+  if (k === 'fell') { toast(d.s !== ME ? `${homeName(d.p)} ist gefallen. Ein Basislager steht noch.` : d.p === PL ? 'Dein Basislager ist gefallen. Kämpf weiter, dein Partner versorgt dich.' : `${homeName(d.p)} ist gefallen. Jetzt hängt alles an dir.`); pings.push({ x: d.x, y: d.y, l: 8 }); return; }
+  if (k === 'leave') return toast(d.s === ME ? 'Der Steinhirsch kehrt in die Berge zurück' : 'Der Steinhirsch verlässt ' + (G.team ? 'eure Gegner' : 'deinen Gegner'));
   if (k === 'chat') return speak(d.w, d.t);
   if (k === 'woke') { fx.push({ t: 'beam', x: d.x, y: d.y, s: 0, l: 1.2, a: 1.2 }, { t: 'ring', x: d.x, y: d.y, s: 0, l: 1, a: 1, r: 320 }); burst(d.x, d.y - 40, 0, 40, 240); snd('woke', 392, 1175, 1, 'sine', .09); return; }
   if (k === 'star') { toast('Eine Sternschnuppe fällt. Hol sie mit deinem Helden!'); pings.push({ x: d.x, y: d.y, l: 6 }); snd('star', 1400, 700, .9, 'sine', .06); return; }
-  if (k === 'caught') { toast(d.s !== ME ? own('Der Nachtheld', 'Der Tagheld') + ' hat die Sternschnuppe geholt' : 'Sternschnuppe: +60 Essenz'); burst(d.x, d.y, d.s, 24, 200); snd('caught', 700, 1500, .4, 'sine', .07); return; }
-  if (k === 'level' && d.s === ME) { toast('Dein Held steigt auf Stufe ' + heroOf(ME).lv); snd('level', 520, 1040, .5, 'triangle', .08); }
-  if (k === 'tamed') { if (d.s === ME && G.mi === 3) setTimeout(() => toast('Der Schild um Nyxgard ist zerbrochen'), 2400); toast(d.s === ME ? G.mi === 3 ? 'Der Steinhirsch folgt dir jetzt dauerhaft' : 'Der Steinhirsch folgt dir für 90 Sekunden' : 'Der Steinhirsch folgt deinem Gegner!'); pings.push({ x: d.x, y: d.y, l: 6 }); burst(d.x, d.y - 40, d.s, 50, 260); snd('tamed', 90, 360, 1.2, 'sawtooth', .07); return; }
+  if (k === 'caught') { toast(d.s !== ME ? own('Der Nachtheld', 'Der Tagheld') + ' hat die Sternschnuppe geholt' : d.p !== PL ? NET.who(d.p) + ' hat die Sternschnuppe geholt' : 'Sternschnuppe: +60 Essenz'); burst(d.x, d.y, d.s, 24, 200); snd('caught', 700, 1500, .4, 'sine', .07); return; }
+  if (k === 'level' && d.p === PL) { toast('Dein Held steigt auf Stufe ' + heroOf(PL).lv); snd('level', 520, 1040, .5, 'triangle', .08); }
+  if (k === 'tamed') { if (d.s === ME && G.mi === 3) setTimeout(() => toast('Der Schild um Nyxgard ist zerbrochen'), 2400); toast(d.s === ME ? G.mi === 3 ? 'Der Steinhirsch folgt dir jetzt dauerhaft' : d.p === PL ? 'Der Steinhirsch folgt dir für 90 Sekunden' : `Der Steinhirsch folgt ${NET.who(d.p)} für 90 Sekunden` : 'Der Steinhirsch folgt deinem Gegner!'); pings.push({ x: d.x, y: d.y, l: 6 }); burst(d.x, d.y - 40, d.s, 50, 260); snd('tamed', 90, 360, 1.2, 'sawtooth', .07); return; }
   if (k === 'cast' && d.i === 3) { toast(d.s === ME ? own('Zenit! Die Sonne steht am Himmel.', 'Die Türme des Tages erlöschen.') : own('Der Nachtheld löscht deine Türme!', 'Der Tagheld ruft die Sonne!')); snd('ult', d.s ? 500 : 200, d.s ? 60 : 1200, 1.4, 'sine', .12); }
-  if (k === 'nobuild') { if (d.s === ME) toast(d.why); return; }
-  if (k === 'site') { if (d.s === ME) snd('site', 200, 120, .15, 'square', .04); return; }
+  if (k === 'nobuild') { if (d.p === PL) toast(d.why); return; }
+  if (k === 'site') { if (d.p === PL) snd('site', 200, 120, .15, 'square', .04); return; }
   if (!seen(at)) return;
   if (k === 'slash') { fx.push({ t: 'cut', x: d.x, y: d.y, s: d.s, l: .16, a: .16, r: Math.random() * 6 }); snd('cut', 520, 180, .07, 'sawtooth', .02); }
   if (k === 'spark') { burst(d.x, d.y, d.s, 3, 60); snd('shot', d.s ? 380 : 760, d.s ? 200 : 420, .08, 'triangle', .03); }
@@ -56,11 +59,11 @@ emit = (k, d) => {
   if (k === 'tele') { fx.push({ t: 'beam', x: d.x, y: d.y, s: d.s, l: .8, a: .8 }); snd('tele', 300, 1200, .4, 'sine', .06); }
   if (k === 'level') { fx.push({ t: 'beam', x: d.x, y: d.y, s: d.s, l: 1, a: 1 }); burst(d.x, d.y, d.s, 20, 150); }
   if (k === 'cast') { fx.push({ t: 'ring', x: d.x, y: d.y, s: d.s, l: .55, a: .55, r: d.r }); if (d.i === 0) burst(d.x, d.y, d.s, 26, 240); snd('cast' + d.i, d.i ? 420 : 900, d.i ? 840 : 140, .45, 'sine', .09); }
-  if (k === 'built' || k === 'born') { fx.push({ t: 'ring', x: at.x, y: at.y, s: at.s, l: .5, a: .5, r: k === 'built' ? 90 : 24 }); if (at.s === ME) snd(k, 440, 660, .16, 'sine', .05); }
+  if (k === 'built' || k === 'born') { fx.push({ t: 'ring', x: at.x, y: at.y, s: at.s, l: .5, a: .5, r: k === 'built' ? 90 : 24 }); if (my(at)) snd(k, 440, 660, .16, 'sine', .05); }
 };
 
 /* ---------- Auswahl und Eingabe ---------- */
-const chosen = () => !G ? [] : sel === 'hero' ? [heroOf(ME)].filter(live) : sel === 'army' ? armyOf(ME) : sel === 'all' ? [...armyOf(ME), heroOf(ME)].filter(live) : (group = group.filter(i => live(byId.get(i)))).map(i => byId.get(i));
+const chosen = () => !G ? [] : sel === 'hero' ? [heroOf(PL)].filter(live) : sel === 'army' ? armyOf(PL) : sel === 'all' ? [...armyOf(PL), heroOf(PL)].filter(live) : (group = group.filter(i => live(byId.get(i)))).map(i => byId.get(i));
 const squadOf = () => sel === 'group' ? group : sel;
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), 2200); }
 const say = r => { if (r) { toast(r); snd('no', 180, 140, .12, 'square', .03); } return !r; };
@@ -77,14 +80,14 @@ function hitAt(p, f, px = 14) {
   for (const e of G.ents) if (live(e) && f(e)) { const D = DEF[e.k], d = Math.hypot(e.x - p.x, e.y - (isS(e) ? D.r * .7 : 14) - p.y) - D.r * (isS(e) ? 1 : 1.2); if (d < pad && d < bd) { bd = d; b = e; } }
   return b;
 }
-function grab(u) { if (u.k === 'hero') pick('hero'); else { group = armyOf(ME).filter(e => dist(e, u) < 170).map(e => e.id); pick('group'); } }
+function grab(u) { if (u.k === 'hero') pick('hero'); else { group = armyOf(PL).filter(e => dist(e, u) < 170).map(e => e.id); pick('group'); } }
 let hold = 0;                        // Halten wählt Einheiten aus, kurzes Tippen oder Klicken lässt gehen
 function startHold(e) {
   clearTimeout(hold); if (e.button || e.shiftKey || pt.size !== 1 || !G || paused || build || tele) return;
   const x = e.clientX, y = e.clientY;
   hold = setTimeout(() => {
     if (moved || pt.size !== 1 || !G || paused || build || tele) return;
-    const u = hitAt(world(x, y), e => e.s === ME && !isS(e), 24); if (!u) return;
+    const u = hitAt(world(x, y), e => my(e) && !isS(e), 24); if (!u) return;
     moved = true; grab(u); navigator.vibrate?.(15); toast(u.k === 'hero' ? 'Held ausgewählt' : `${group.length} ${group.length === 1 ? 'Einheit' : 'Einheiten'} ausgewählt`);
   }, 380);
 }
@@ -94,15 +97,15 @@ function tap(p, right, touch) {
   if (tele) { const c = hitAt(p, e => isC(e) && e.s === ME && e.id !== tele && e.prog >= 1); if (c) { if (say(NET.run('tele', tele, c.id))) { follow = false; cam.x = c.x; cam.y = c.y; } mode(null); } else { mode(null); toast('Teleport abgebrochen'); } return; }
   const foe = hitAt(p, e => e.s !== ME); if (foe) return command(p, foe);
   if (!right) {
-    const u = !chosen().length && hitAt(p, e => e.s === ME && !isS(e));
+    const u = !chosen().length && hitAt(p, e => my(e) && !isS(e));
     if (u) return grab(u);
-    const s = hitAt(p, e => e.s === ME && isS(e), touch ? 5 : 2); if (s) { picked = s.id; return sync(); }
+    const s = hitAt(p, e => my(e) && isS(e), touch ? 5 : 2); if (s) { picked = s.id; return sync(); }
     if (picked) { picked = 0; sync(); }
   }
   command(p);
 }
 function place(p) {
-  const q = snapSrc(build, p.x, p.y), h = heroOf(ME), why = canPlace(build, ME, q.x, q.y) || (h.bq.some(b => Math.hypot(b.x - q.x, b.y - q.y) < 85) ? 'Hier ist schon etwas geplant' : '');
+  const q = snapSrc(build, p.x, p.y), h = heroOf(PL), why = canPlace(build, ME, q.x, q.y) || (h.bq.some(b => Math.hypot(b.x - q.x, b.y - q.y) < 85) ? 'Hier ist schon etwas geplant' : '');
   if (!live(h)) { toast('Dein Held kehrt gerade zurück'); return; }
   if (!say(why)) return;
   if (!say(NET.run('plan', build, Math.round(q.x), Math.round(q.y)))) return; snd('plan', 600, 800, .08, 'sine', .05);
@@ -124,8 +127,8 @@ const up = e => {
   const p = pt.get(e.pointerId); if (!p) return; pt.delete(e.pointerId); pinch = 0; clearTimeout(hold);
   if (!G) return;
   if (e.type === 'pointercancel') { ghost = box = null; return; }
-  if (box && !moved) { const u = hitAt(box.a, q => q.s === ME && !isS(q)); box = null; if (u) grab(u); return; }
-  if (box) { const [x1, x2] = [box.a.x, box.b.x].sort((a, b) => a - b), [y1, y2] = [box.a.y, box.b.y].sort((a, b) => a - b); const u = G.ents.filter(q => q.s === ME && !isS(q) && live(q) && q.x > x1 && q.x < x2 && q.y > y1 && q.y < y2); box = null; if (u.length) { group = u.map(q => q.id); pick('group'); } return; }
+  if (box && !moved) { const u = hitAt(box.a, q => my(q) && !isS(q)); box = null; if (u) grab(u); return; }
+  if (box) { const [x1, x2] = [box.a.x, box.b.x].sort((a, b) => a - b), [y1, y2] = [box.a.y, box.b.y].sort((a, b) => a - b); const u = G.ents.filter(q => my(q) && !isS(q) && live(q) && q.x > x1 && q.x < x2 && q.y > y1 && q.y < y2); box = null; if (u.length) { group = u.map(q => q.id); pick('group'); } return; }
   if (!moved) tap(world(e.clientX, e.clientY), e.button === 2, e.pointerType !== 'mouse'); else if (build && ghost && !pt.size) { place(ghost); if (e.pointerType !== 'mouse') ghost = null; }
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -150,7 +153,7 @@ $('bMenu').onclick = () => menu();
 $('pGather').onclick = () => { const c = byId.get(picked), u = chosen(); if (c && u.length) { if (say(NET.run('go', squadOf(), c.x + 80, c.y + 35, 1))) toast('Auswahl ist unterwegs'); } };
 $('pTele').onclick = () => { const id = picked; if (!nearCamp(byId.get(id)).length) return say('Keine Einheiten am Lager'); mode(null, id); cam.z = Math.min(cam.z, .5); };
 document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { say(NET.run('tower', picked, b.dataset.u)); sync(); });
-document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const h = heroOf(ME), o = h.offer; if (!o) return; const k = o[+b.dataset.p]; if (!say(NET.run('perk', k))) return; toast(PERKS[k].n[ME] + ' gelernt'); snd('perk', 660, 990, .3, 'sine', .07); sync(); });
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const h = heroOf(PL), o = h.offer; if (!o) return; const k = o[+b.dataset.p]; if (!say(NET.run('perk', k))) return; toast(PERKS[k].n[ME] + ' gelernt'); snd('perk', 660, 990, .3, 'sine', .07); sync(); });
 $('pStage').onclick = () => { if (say(NET.run('stage', picked))) snd('stage', 300, 600, .3, 'triangle', .06); sync(); };
 $('pUp').onclick = () => { if (say(NET.run('up'))) toast('Truppen sind jetzt stärker'); sync(); };
 // Tasten für das offene Gebäude drücken einfach dessen Knöpfe
@@ -161,7 +164,7 @@ function panelKey(k) {
   const b = PANELKEY[k].map(q => document.querySelector('#panel ' + q)).find(shown); if (b) b.click();
 }
 function nextCamp() {                // B öffnet das Basislager, danach reihum die Lager
-  const l = G.ents.filter(e => live(e) && e.s === ME && isC(e) && e.prog >= 1).sort((a, b) => (b.k === 'base') - (a.k === 'base') || a.id - b.id);
+  const l = G.ents.filter(e => live(e) && my(e) && isC(e) && e.prog >= 1).sort((a, b) => (b.k === 'base') - (a.k === 'base') || a.id - b.id);
   if (!l.length) return toast('Du hast hier kein Lager');
   const c = l[(l.findIndex(e => e.id === picked) + 1) % l.length]; mode(null); picked = c.id; follow = false; cam.x = c.x; cam.y = c.y; sync();
 }
@@ -194,7 +197,7 @@ const WX = {
   rain: ['Regen in # s. Der Fluss wird anschwellen.', 'Regen: Der Fluss ist angeschwollen. Nimm die Brücken.']
 };
 function goal() {
-  const m = G.ents.filter(e => e.s === ME && isS(e)), h = heroOf(ME);
+  const m = G.ents.filter(e => my(e) && isS(e)), h = heroOf(PL);
   const ev = skyNow();
   if (ev && !build && !tele && ME) return ev.k === 'eclipse' ? (ev.wait ? `Sonnenfinsternis in ${Math.ceil(ev.wait)} s. Mach deine Truppen bereit zum Angriff.` : 'Sonnenfinsternis! Jetzt gehört dir auch der Tag.') : ev.wait ? `Vollmond in ${Math.ceil(ev.wait)} s. Diese Nacht schadet dem Tag nicht.` : 'Vollmond: Der Tag kann heute Nacht im Freien stehen.';
   if (ev && !build && !tele) return ev.k === 'eclipse' ? (ev.wait ? `Sonnenfinsternis in ${Math.ceil(ev.wait)} s. Bring deine Truppen ins Licht deiner Gebäude.` : 'Sonnenfinsternis! Die Dunkelheit ist mitten am Tag da.') : ev.wait ? `Vollmond in ${Math.ceil(ev.wait)} s. Diese Nacht kannst du draußen bleiben.` : 'Vollmond: Die Dunkelheit schadet dir nur in Schattenfeldern.';
@@ -202,27 +205,27 @@ function goal() {
   if (build) return build === 'tower' ? 'Tippen setzt den Turm. Er muss im hellen Ring eines Nachbarn stehen.' : 'Setze das Lager auf eine grüne Quelle, in Reichweite deines Netzes.';
   if (tele) return 'Wähle das Lager, zu dem deine Einheiten springen sollen.';
   if (G.sg) { const w = sagaHint(); if (w) return w; const p = G.sg.pts.find(p => p.on && !p.done); if (p) return p.bad ? 'Vertreibe zuerst die Gegner in der Nähe.' : 'Bleib hier stehen, bis der Ring voll ist.'; if (G.sg.n === 3 && G.t > 15) return G.sg.wave < 7 ? `Nächster Angriff in ${Math.ceil(G.sg.wt)} s` : 'Besiege Vael und seine letzten Truppen.'; if (G.t < 40 || !baseOf(0)) return G.t < 40 ? MISSIONS[G.mi].hint : ''; }
-  if (h.bq.length && purse(ME) < buildCost(h.bq[0].k, h)) return 'Der Bau wartet auf Essenz.';
+  if (h.bq.length && purse(PL) < buildCost(h.bq[0].k, h)) return 'Der Bau wartet auf Essenz.';
   if (!m.some(e => e.k === 'tower') && !h.bq.length) return 'Baue einen Turm in Richtung einer grünen Quelle.';
   if (!m.some(e => e.src >= 0) && !h.bq.length) return 'Führe die Türme bis zur Quelle und baue dort ein Lager.';
-  const cut = m.find(e => isC(e) && e.prog >= 1 && e.comp !== baseOf(ME)?.comp); if (cut) return 'Ein Lager ist vom Netz getrennt. Schließe die Lücke mit einem Turm.';
-  if (armyOf(ME).length < 6 && G.t < 400) return `Tippe auf ${HOME[ME]}, dein Basislager, und bilde Truppen aus.`;
+  const cut = m.find(e => isC(e) && e.prog >= 1 && e.comp !== homeOf(PL)?.comp); if (cut) return 'Ein Lager ist vom Netz getrennt. Schließe die Lücke mit einem Turm.';
+  if (armyOf(PL).length < 6 && G.t < 400) return `Tippe auf ${homeName(PL)}, dein Basislager, und bilde Truppen aus.`;
   if (G.t > 60 && G.t < 420 && !m.some(e => e.up || e.upk)) return 'Tippe auf einen Turm, um ' + own('sein Licht', 'seinen Schatten') + ' auszubauen.';
-  if (G.t > 100 && G.t < 420 && !m.some(e => st(e) || e.upk === 'stage')) return 'Baue ' + HOME[ME] + ' aus für mehr Essenz oder ein Lager für stärkere Truppen.';
+  if (G.t > 100 && G.t < 420 && !m.some(e => st(e) || e.upk === 'stage')) return 'Baue ' + homeName(PL) + ' aus für mehr Essenz oder ein Lager für stärkere Truppen.';
   if (G.ents.some(e => e.k === 'guard') && G.t < 420) return 'Manche Quellen werden bewacht. Besiege die Wächter mit deiner Truppe.';
   if (G.t < 420) return 'Greife bei ' + own('Tag', 'Nacht') + ' an. Brecher reißen Gebäude am schnellsten nieder.';
   return '';
 }
 function sync() {
   if (!G || !started) return;
-  const b = baseOf(ME), h = heroOf(ME), army = armyOf(ME), money = Math.floor(purse(ME)), c = b && G.comps[b.comp];
+  const b = homeOf(PL), h = heroOf(PL), army = armyOf(PL), money = Math.floor(purse(PL)), c = b && G.comps[b.comp];
   txt($('ess'), money); txt($('rate'), (c && c.rate >= 0 ? '+' : '') + (c ? c.rate.toFixed(1).replace('.', ',') : 0) + '/s'); txt($('nArmy'), army.length);
   const ev = skyNow(); txt($('phase'), ev && ev.left ? (ev.k === 'eclipse' ? 'Finsternis ' : 'Vollmond ') + Math.ceil(ev.left) + ' s' : phaseLeft(G.t) === Infinity ? G.day ? 'Ewiger Mittag' : 'Ewige Nacht' : (plainSun(G.t) > 0 ? 'Nacht in ' : 'Tag in ') + Math.ceil(phaseLeft(G.t)) + ' s');
   $('goal').classList.toggle('sky', !!ev && !build && !tele);
   const of = h.offer; $('perk').hidden = !of || !!picked;
   if (of) document.querySelectorAll('[data-p]').forEach(x => { const q = PERKS[of[x.dataset.p]]; txt(x.children[0], q.n[ME]); txt(x.children[1], q.d); });
   txt($('lv'), h.lv); $('xp').style.width = h.lv >= MAXLVL ? '100%' : h.xp / xpFor(h.lv) * 100 + '%';
-  for (const s of [0, 1]) { const q = baseOf(s); $('hp' + s).style.width = (q ? q.hp / q.mx * 100 : 0) + '%'; txt($('hn' + s), HOME[s]); $('hp' + s).parentNode.parentNode.hidden = !!G.sg && !q; }
+  for (const s of [0, 1, 2, 3]) { const q = baseOf(s), row = $('hp' + s).parentNode.parentNode; row.hidden = s > 1 && !G.team || !!G.sg && !q; if (row.hidden) continue; $('hp' + s).style.width = (q ? q.hp / q.mx * 100 : 0) + '%'; $('hp' + s).style.background = G.team ? TINT[s] : ''; txt($('hn' + s), G.team ? s === PL ? 'Du' : fin(NET.plan[s]) ? 'Computer' : NET.who(s) : HOME[s]); } $('bars').classList.toggle('four', !!G.team);
   $('res').style.visibility = $('build').style.visibility = b ? '' : 'hidden';
   const M = MISSIONS[G.mi], ti = G.ents.find(e => e.k === 'titan' && e.s < 2); $('task').hidden = !M && !ti; { const q = M && M.goal(), l = []; if (M) l.push(q[3] || G.mi === 5 || G.mi === 3 || (G.sg && q[0] === 4 && q[1] === 5 && G.sg.n === 1) ? q[2] : q[1] === 100 ? `${q[2]}: ${q[0]} % geschafft` : q[1] === 60 ? `Leuchtfeuer brennt: noch ${60 - q[0]} s halten` : `${q[2]}: ${q[0]} von ${q[1]}`); if (ti) l.push(`Steinhirsch ${ti.s === ME ? 'folgt dir' : 'folgt dem Gegner'}${ti.till > 1e8 ? '' : `, ${Math.ceil(ti.till - G.t)} s`}`); txt($('task'), l.join('. ')); }
   document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('act', x.dataset.s === sel));
@@ -247,7 +250,7 @@ function sync() {
       txt($('pStage').lastChild, p.k === 'base' ? (n > 1 && !p.upk ? `Meiste Essenz, Truppen von hier sind ${Math.round(RANK * 200)} % stärker` : `+${(S.gen * EASE[G.diff].plus).toFixed(1).replace('.', ',')} Essenz pro Sekunde, Truppen von hier ${Math.round(RANK * 100 * (n + 1))} % stärker` + (n ? '' : ', dazu Reiter')) : n > 1 && !p.upk ? `Truppen von hier sind ${Math.round(RANK * 200)} % stärker` : `Truppen von hier ${Math.round(RANK * 100 * (n + 1))} % stärker` + (n ? '' : ', dazu Reiter'));
       txt($('pQueue'), p.q.length ? `In Ausbildung: ${UNITS[p.q[0].k][0][ME]}, noch ${Math.ceil(p.q[0].t)} s` + (p.q.length > 1 ? `, dann ${p.q.length - 1} weitere` : '') : '');
       const near = nearCamp(p).length; txt($('pTele'), near ? `Teleport (${near} für ${near * TELE})` : 'Teleport ab hier'); $('pTele').classList.toggle('off', !near || !p.on);
-      $('pUp').hidden = p.k !== 'base'; txt($('pUp'), G.lvl[ME] < 3 ? `Alle Truppen stärken (${UPCOST[G.lvl[ME]]})` : 'Truppen voll gestärkt'); $('pUp').classList.toggle('off', G.lvl[ME] > 2 || money < UPCOST[G.lvl[ME]]);
+      const lv = lvlOf(PL); $('pUp').hidden = p.k !== 'base'; txt($('pUp'), lv < 3 ? `Alle Truppen stärken (${UPCOST[lv]})` : 'Truppen voll gestärkt'); $('pUp').classList.toggle('off', lv > 2 || money < UPCOST[lv]);
     }
   }
   dial(); drawMini();
@@ -269,7 +272,7 @@ function drawMini() {
   for (const a of auras) { mx.fillStyle = a.s ? 'rgba(60,20,130,.35)' : 'rgba(255,220,120,.3)'; mx.beginPath(); mx.arc(a.x, a.y, a.r, 0, 7); mx.fill(); }
   mx.lineWidth = 18; for (const [i, j] of G.links) { const a = byId.get(i), b = byId.get(j); if (a && b) line(mx, a.s ? '#a98bff' : '#ffc92e', 18, a.x, a.y, b.x, b.y); }
   for (const s of SOURCES) oval(mx, '#8dff9a', s[0], s[1], 38);
-  for (const e of G.ents) if (live(e)) { if (isS(e)) { mx.fillStyle = e.gd ? '#ff6a3a' : e.s ? '#8f6bff' : '#ffc92e'; const r = e.k === 'base' ? 85 : e.k === 'camp' ? 56 : 28; mx.fillRect(e.x - r, e.y - r, r * 2, r * 2); } else oval(mx, e.gd ? '#ff8a5a' : e.s === 2 ? '#8fce5a' : e.s ? '#e3d6ff' : e.k === 'hero' ? '#e4512b' : '#fff3c4', e.x, e.y, e.k === 'hero' ? 45 : 24); }
+  for (const e of G.ents) if (live(e)) { if (isS(e)) { mx.fillStyle = e.gd ? '#ff6a3a' : G.team ? tint(e) : e.s ? '#8f6bff' : '#ffc92e'; const r = e.k === 'base' ? 85 : e.k === 'camp' ? 56 : 28; mx.fillRect(e.x - r, e.y - r, r * 2, r * 2); } else oval(mx, e.gd ? '#ff8a5a' : e.s === 2 ? '#8fce5a' : e.s ? '#e3d6ff' : e.k === 'hero' ? '#e4512b' : '#fff3c4', e.x, e.y, e.k === 'hero' ? 45 : 24); }
   if (G.sg) { for (const p of G.sg.pts) { if (p.k === 'fire' || p.k === 'city' || p.k === 'nyx') continue; oval(mx, '#2c1238', p.x, p.y, 74); sunDisc(mx, p.done ? '#8dff9a' : locked(p) ? '#a99ab8' : '#ffc92e', p.x, p.y, 52, 8); } const b = G.ents.find(e => e.bk); if (b) sunDisc(mx, b.on ? '#fff' : '#ff5a36', b.x, b.y, 80, 8); if (G.sg.creep) { mx.fillStyle = 'rgba(10,2,24,.8)'; mx.fillRect(0, 0, Math.max(0, G.sg.creep.x), H); } sagaMini(mx); }
   if (G.star) sunDisc(mx, '#fff', G.star.x, G.star.y, 75, 5);
   for (const e of G.ents) if (e.k === 'titan') oval(mx, e.s === 2 ? '#d8ff9a' : PAL[e.s].main, e.x, e.y, 62, 46);
@@ -279,7 +282,11 @@ function drawMini() {
 }
 
 /* ---------- Spielfeld zeichnen ---------- */
-function bar(e, y, w) { cx.fillStyle = 'rgba(30,10,44,.75)'; cx.fillRect(e.x - w / 2 - 1.5, y - 1.5, w + 3, 7); cx.fillStyle = e.gd ? '#ff6a3a' : e.s === 2 ? '#8fce5a' : e.s ? '#a98bff' : '#ffc92e'; cx.fillRect(e.x - w / 2, y, w * clamp(e.hp / e.mx, 0, 1), 4); }
+function bar(e, y, w) { cx.fillStyle = 'rgba(30,10,44,.75)'; cx.fillRect(e.x - w / 2 - 1.5, y - 1.5, w + 3, 7); cx.fillStyle = e.gd ? '#ff6a3a' : tint(e); cx.fillRect(e.x - w / 2, y, w * clamp(e.hp / e.mx, 0, 1), 4); }
+function tag(e) {                    // Teamspiel: Name am Helden und am Basislager
+  const p = plr(e), base = e.k === 'base', y = e.y + (base ? 92 : 27); cx.font = '800 16px "Alegreya Sans", sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 4; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(34,14,52,.85)';
+  const n = p === PL ? 'Du' : fin(NET.plan[p]) ? 'Computer' : NET.who(p); cx.strokeText(n, e.x, y); cx.fillStyle = TINT[p]; cx.fillText(n, e.x, y);
+}
 function ring(x, y, r, c, w = 2) { cx.beginPath(); cx.ellipse(x, y, r, r * .5, 0, 0, 7); cx.strokeStyle = c; cx.lineWidth = w; cx.stroke(); }
 function draw() {
   if (stage) cam.z = Math.max(cam.z, wideZ()); const z = cam.z * dpr, hw = vw / cam.z / 2, hh = vh / cam.z / 2;
@@ -293,7 +300,7 @@ function draw() {
     const bw = bl.width, bh = bl.height; bx.globalCompositeOperation = 'copy'; bx.drawImage(mask, sx / CELL, sy / CELL, sw / CELL, sh / CELL, 0, 0, bw, bh);
     bx.globalCompositeOperation = 'source-in'; bx.drawImage(barren, sx * GS, sy * GS, sw * GS, sh * GS, 0, 0, bw, bh); cx.drawImage(bl, sx, sy, sw, sh);
   }
-  const sun = sunAt(G.t), dark = (1 - sun) / 2, tw = clamp(1 - Math.abs(stage ? sun : plainSun(G.t)), 0, 1), h = heroOf(ME), units = stage ? [] : chosen(), wv = stage && stage.wave, chosenIds = new Set(units.map(e => e.id));
+  const sun = sunAt(G.t), dark = (1 - sun) / 2, tw = clamp(1 - Math.abs(stage ? sun : plainSun(G.t)), 0, 1), h = heroOf(PL), units = stage ? [] : chosen(), wv = stage && stage.wave, chosenIds = new Set(units.map(e => e.id));
   if (build || tele) for (const e of G.ents) if (e.s === ME && isS(e) && e.prog >= 1) {
     if (build) { cx.beginPath(); cx.arc(e.x, e.y, LINK, 0, 7); cx.fillStyle = 'rgba(255,250,210,.1)'; cx.fill(); cx.strokeStyle = 'rgba(255,250,210,.65)'; cx.lineWidth = 2; cx.stroke(); }
     else if (isC(e) && e.id !== tele) ring(e.x, e.y, 80 + (calm ? 0 : Math.sin(clock * 5) * 6), '#fff', 5);
@@ -373,8 +380,9 @@ function draw() {
   if (!stage) for (const e of list) if (!e.d) {
     if (!isS(e) && e.c < -.3 && !calm) { const t = (clock * 1.4 + e.id * .37) % 1; oval(cx, e.s ? '#ffe27a' : '#7a4bd6', e.x + Math.sin(e.id + clock * 3) * 8, e.y - 20 - t * 28, 4 * (1 - t) + 1); }
     if (e.hp < e.mx - 1 || chosenIds.has(e.id) || e.id === picked) bar(e, e.y - (e.k === 'base' ? 222 : e.k === 'camp' ? 118 : e.k === 'tower' ? 112 : e.k === 'guard' ? 82 : e.k === 'titan' ? (e.s === 2 ? 98 : 185) : e.k === 'rider' ? 92 : e.k === 'corvin' ? 96 : e.k === 'hero' || e.k === 'nyra' ? 76 : 52), e.k === 'base' ? 130 : isC(e) ? 84 : e.k === 'tower' ? 44 : e.k === 'corvin' ? 90 : e.k === 'hero' || e.k === 'nyra' ? 46 : 28);
-    if (isC(e) && e.s === ME && e.k === 'camp' && e.prog >= 1) { cx.fillStyle = 'rgba(30,10,44,.75)'; cx.fillRect(e.x - 43.5, e.y - 109, 87, 7); cx.fillStyle = '#8dff9a'; cx.fillRect(e.x - 42, e.y - 107.5, 84 * e.store / capOf(e), 4); }
-    if (e.k === 'base') { cx.font = '600 30px "Grenze Gotisch", serif'; cx.textAlign = 'center'; cx.lineWidth = 6; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(34,14,52,.85)'; cx.strokeText(HOME[e.s], e.x, e.y + 72); cx.fillStyle = e.s ? '#e3d6ff' : '#fff3c4'; cx.fillText(HOME[e.s], e.x, e.y + 72); }
+    if (isC(e) && my(e) && e.k === 'camp' && e.prog >= 1) { cx.fillStyle = 'rgba(30,10,44,.75)'; cx.fillRect(e.x - 43.5, e.y - 109, 87, 7); cx.fillStyle = '#8dff9a'; cx.fillRect(e.x - 42, e.y - 107.5, 84 * e.store / capOf(e), 4); }
+    if (e.k === 'base') { cx.font = '600 30px "Grenze Gotisch", serif'; cx.textAlign = 'center'; cx.lineWidth = 6; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(34,14,52,.85)'; const n = homeName(plr(e)); cx.strokeText(n, e.x, e.y + 72); cx.fillStyle = e.s ? '#e3d6ff' : '#fff3c4'; cx.fillText(n, e.x, e.y + 72); }
+    if (G.team && (e.k === 'base' || e.k === 'hero') && plr(e) >= 0) tag(e);
   }
   for (const f of fx) {
     const q = f.l / f.a, c = PAL[f.s];
@@ -493,7 +501,7 @@ function show() {                    // Karte malen, wenn sie gewechselt hat
 }
 function load(g) { adopt(g); side(); show(); }
 function side() {                    // Bedienung an die eigene Seite anpassen
-  ME = G.me; document.body.classList.toggle('dark', !!ME); txt($('essN'), own('Lichtessenz', 'Schattenessenz')); txt($('uN'), own('Zenit', 'Erlöschen'));
+  ME = G.me; PL = G.pl; document.body.classList.toggle('dark', !!ME); txt($('essN'), own('Lichtessenz', 'Schattenessenz')); txt($('uN'), own('Zenit', 'Erlöschen'));
   $('pTrain').innerHTML = Object.keys(UNITS).map(k => `<button data-k="${k}"><img alt="" src="${SPR[k + ME].c.toDataURL()}">${UNITS[k][0][ME]}<small>${UNITS[k][1]}, ${DEF[k].cost}</small></button>`).join(''); labelKeys();
   $('pTrain').querySelectorAll('button').forEach(b => b.onclick = () => { if (say(NET.run('train', picked, b.dataset.k))) snd('train', 500, 700, .1, 'sine', .05); sync(); });
   document.querySelectorAll('[data-u]').forEach(b => { const f = b.dataset.u === 'far'; txt(b.children[0], f ? own('Leuchtturm', 'Schattenturm') : own('Brennspiegel', 'Finsterauge')); txt(b.children[1], (f ? own('größerer Lichtkreis', 'größeres Schattenfeld') : own('stärkeres Licht', 'tieferer Schatten')) + ', ' + TOWUP[b.dataset.u].cost); });
@@ -522,15 +530,15 @@ function end(w) {
 }
 function verdict() {                 // Überschrift und Satz zum Ausgang
   if (G.sg) { const M = MISSIONS[G.mi], won = !G.over; return [won ? 'Geschafft!' : 'Noch nicht', won ? M.end || (M.shard ? `Splitter ${M.shard} von 5 gehört dir. ${GIFTS[M.shard]}` : `„${M.name}“ ist gewonnen.`) : (G.why || 'Morgenwacht ist gefallen.') + ' Versuch es noch einmal.']; }
-  if (G.why === 'give') return [G.over ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt', G.over === ME ? 'Dein Gegner hat aufgegeben.' : 'Du hast aufgegeben.'];
-  const w = G.over, won = w === ME, M = MISSIONS[G.mi], fell = !baseOf(1 - ME) || !live(baseOf(1 - ME));
+  if (G.why === 'give') return [G.over ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt', G.team ? (G.over === ME ? 'Eure Gegner haben aufgegeben.' : 'Dein Team hat aufgegeben.') : G.over === ME ? 'Dein Gegner hat aufgegeben.' : 'Du hast aufgegeben.'];
+  const w = G.over, won = w === ME, M = MISSIONS[G.mi], fell = !G.ents.some(e => e.k === 'base' && e.s !== ME && live(e));
   return [M ? (won ? (G.mi === 5 ? 'Das Licht bleibt' : 'Geschafft!') : 'Noch nicht') : w ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt',
-    won ? (M ? (G.mi === 5 ? 'Nyxgard ist gefallen, und am Morgen blüht das Seenland. Die Einführungskampagne ist zu Ende. Danke fürs Spielen!' : `„${M.name}“ ist gewonnen. Die nächste Partie wartet.`) : fell ? HOME[1 - ME] + ' liegt in Trümmern.' : '') : `${HOME[ME]} ist gefallen. Halte beim nächsten Mal mehr Truppen in der Nähe.`];
+    won ? (M ? (G.mi === 5 ? 'Nyxgard ist gefallen, und am Morgen blüht das Seenland. Die Einführungskampagne ist zu Ende. Danke fürs Spielen!' : `„${M.name}“ ist gewonnen. Die nächste Partie wartet.`) : fell ? (G.team ? 'Beide Basislager eurer Gegner liegen' : HOME[1 - ME] + ' liegt') + ' in Trümmern.' : '') : G.team ? 'Eure beiden Basislager sind gefallen. Helft euch beim nächsten Mal früher.' : `${HOME[ME]} ist gefallen. Halte beim nächsten Mal mehr Truppen in der Nähe.`];
 }
 function results() {                 // Auswertung zeigen, von dort geht es ins Menü
   const [t, x] = verdict(), M = MISSIONS[G.mi]; $('cine').hidden = true; $('hud').hidden = true; $('menu').hidden = true; $('report').hidden = false; $('report').scrollTop = 0;
   if (M && !G.sg) { tab = 'camp'; mis = G.over === ME ? Math.min(G.mi + 1, 5) : G.mi; }
-  report({ el: $('rBody'), title: t, sub: `${x} ${G.sg ? 'Kapitel ' + (G.sg.n + 1) : M ? 'Einführungskampagne' : ['Leicht', 'Mittel', 'Schwer', 'Duell'][G.diff]}, ${MAP.name}.`, home: HOME, units: UNITS, me: ME });
+  report({ el: $('rBody'), title: t, sub: `${x} ${G.sg ? 'Kapitel ' + (G.sg.n + 1) : M ? 'Einführungskampagne' : G.team ? 'Teamspiel' : ['Leicht', 'Mittel', 'Schwer', 'Duell'][G.diff]}, ${MAP.name}.`, home: G.team ? ['Tag', 'Nacht'] : HOME, units: UNITS, me: ME, team: G.team });
 }
 $('rNext').onclick = () => { if (G.sg) { if (rep) rep.run = false; $('report').hidden = true; return openSaga(); } const [t, x] = verdict(); $('report').hidden = true; if (rep) rep.run = false; $('menu').hidden = false; $('mCont').hidden = true; $('mRep').hidden = false; $('mIntro').hidden = true; if (G.duel) tab = 'duel'; txt($('mTitle'), t); txt($('mText'), x); shelf(); };
 $('mRep').onclick = () => { $('menu').hidden = true; $('report').hidden = false; };
@@ -545,7 +553,7 @@ function clearCine() { if (score) score.stop(); score = null; cine = null; stage
 function sceneOn() { $('hud').hidden = true; $('menu').hidden = true; $('chat').hidden = true; $('cine').hidden = false; $('cine').classList.remove('gate'); $('iStart').hidden = true; $('cSkip').hidden = false; caption(''); caption('', 1); }
 
 function startFin(w) {
-  const b = baseOf(1 - w), fell = !!b && b.hp <= 0, o = baseOf(w) || { x: W / 2, y: H / 2 }, sun = sunAt(G.t); paused = true; build = null; tele = 0; box = null; picked = 0; follow = false; drag0();
+  const b = G.ents.filter(e => e.k === 'base' && e.s === 1 - w).sort((a, b) => a.hp - b.hp)[0], fell = !!b && b.hp <= 0, o = baseOf(w) || baseOf(w + 2) || { x: W / 2, y: H / 2 }, sun = sunAt(G.t); paused = true; build = null; tele = 0; box = null; picked = 0; follow = false; drag0();
   stage = { sun, wave: null }; let at = fell ? b : o, to = fell ? o : b || o; if (G.sg && !fell) at = to = (!w && (G.sg.pts.find(p => p.k === 'shard') || G.ents.find(e => e.bk))) || heroOf(0) || o;
   cine = { k: 'fin', t: 0, w, fell, sun, x: at.x, y: at.y, to: { x: to.x, y: to.y }, cam: { ...cam }, boom: false };
   if (fell) shatter(cine, SPR[art(b)]);
@@ -600,7 +608,7 @@ function cineStep(dt) {
   if (c.t > T + .3) {
     const q = clamp((c.t - T - .3) / 5, 0, 1), r = 60 + 3600 * q ** 1.7; stage.wave = { x: c.x, y: c.y, r, s: w }; stage.sun = mix(c.sun, w ? -1 : 1, ease((q - .7) / .3)); dissolve(dt, w, r, c.x, c.y, c.fell);
   }
-  if (c.t > T + 3) { const [t] = verdict(); const cap = G.sg && MISSIONS[G.mi].cap; caption(G.sg ? (w ? 'Noch nicht' : cap ? cap[0] : ['Geschafft!', 'Der erste Splitter', 'Der zweite Splitter', 'Der dritte Splitter', 'Der vierte Splitter', 'Der fünfte Splitter'][MISSIONS[G.mi].shard || 0]) : c.fell ? (w ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt') : t, 1); caption(G.sg ? (w ? G.why || 'Morgenwacht ist gefallen.' : cap ? cap[1] : 'Für einen Augenblick kehrt der Tag zurück.') : c.fell ? `${HOME[1 - w]} ist gefallen. ${w ? 'Alles versinkt in Dunkelheit.' : 'Das Licht kehrt in jeden Winkel des Landes zurück.'}` : 'Das Ziel ist erreicht. ' + (w ? 'Die Schatten rücken vor.' : 'Das Licht breitet sich aus.')); }
+  if (c.t > T + 3) { const [t] = verdict(); const cap = G.sg && MISSIONS[G.mi].cap; caption(G.sg ? (w ? 'Noch nicht' : cap ? cap[0] : ['Geschafft!', 'Der erste Splitter', 'Der zweite Splitter', 'Der dritte Splitter', 'Der vierte Splitter', 'Der fünfte Splitter'][MISSIONS[G.mi].shard || 0]) : c.fell ? (w ? 'Die Nacht hat gesiegt' : 'Der Tag hat gesiegt') : t, 1); caption(G.sg ? (w ? G.why || 'Morgenwacht ist gefallen.' : cap ? cap[1] : 'Für einen Augenblick kehrt der Tag zurück.') : c.fell ? `${G.team ? 'Beide Basislager sind' : HOME[1 - w] + ' ist'} gefallen. ${w ? 'Alles versinkt in Dunkelheit.' : 'Das Licht kehrt in jeden Winkel des Landes zurück.'}` : 'Das Ziel ist erreicht. ' + (w ? 'Die Schatten rücken vor.' : 'Das Licht breitet sich aus.')); }
   if (c.t > T + 8.6) finDone();
 }
 function finDone() {                 // Endzustand herstellen, auch nach dem Überspringen
@@ -733,7 +741,7 @@ function sagaEnd(w) {
 $('mNew').onclick = () => {
   NET.leave(); clearCine(); const v = n => +document.querySelector(`[name=${n}]:checked`).value, M = MISSIONS[mis];
   if (tab === 'camp') newGame(M.diff, M.map, { me: M.me, mi: mis }); else newGame(v('diff'), v('map'), { me: v('side') });
-  side(); show(); reset(); const h = heroOf(ME); cam.x = h.x; cam.y = h.y; play();
+  side(); show(); reset(); const h = heroOf(PL); cam.x = h.x; cam.y = h.y; play();
 };
 function controls(keys) {
   $('ctrl').hidden = false; $('cM').hidden = !keys; $('cT').hidden = keys; $('cMouse').classList.toggle('act', keys); $('cTouch').classList.toggle('act', !keys);
@@ -756,37 +764,51 @@ function frame(now) {
   if (G.duel) duelTick(dt);
   clock += dt; if ((!paused || cine) && !eco) { slow = slow * .98 + dt * .02; if (slow > .036 && !document.hidden) { eco = true; size(); } }
   if (!paused) {
-    acc += dt; while (acc >= 1 / 30) { step(1 / 30); if (G.over === null && !G.duel) ai(1 - ME, 1 / 30); acc -= 1 / 30; }
+    acc += dt; while (acc >= 1 / 30) { step(1 / 30); if (G.over === null && !G.duel) ai(1 - ME, 1 / 30); else if (G.over === null && !G.guest) for (const p in G.bots) ai(+p, 1 / 30); acc -= 1 / 30; }
     lifeStep(dt);
     drift(dt);
     for (const p of pings) p.l -= dt; pings = pings.filter(p => p.l > 0);
     if ((hud -= dt) <= 0) { hud = .15; sync(); } if ((sav -= dt) <= 0) { sav = 6; store(); }
-    const h = heroOf(ME); if (follow && h && !h.dead) { cam.x += (h.x - cam.x) * Math.min(1, dt * 5); cam.y += (h.y - 20 - cam.y) * Math.min(1, dt * 5); }
+    const h = heroOf(PL); if (follow && h && !h.dead) { cam.x += (h.x - cam.x) * Math.min(1, dt * 5); cam.y += (h.y - 20 - cam.y) * Math.min(1, dt * 5); }
   }
   music(); musicNote();
   if (tk) talkCam(dt); if (cine) { cineStep(Math.min(1, real)); lifeStep(dt); drift(dt); }
   draw();
 }
 
-/* ---------- Zu zweit: Lobby im Menü und Hinweise während der Partie ---------- */
+/* ---------- Gemeinsam spielen: Lobby im Menü und Hinweise während der Partie ---------- */
 const duel = () => started && !!G && !!G.duel && G.over === null && !!NET.seat;
-const SIDE = ['Tag', 'Nacht'], LAND = ['Flusstal', 'Gebirgspass', 'Seenland'];
-let listed = '';
-function duelPage() {
-  if ($('duel').hidden) return; const s = NET.state, seat = NET.seat, ph = NET.phase, on = s === 'on' || s === 'off';
-  txt($('dState'), s === 'off' && LEITUNG.stuck ? 'Der Spielserver ist gerade nicht erreichbar. Prüf deine Internetverbindung. Es wird weiter versucht …' : s === 'load' || (s === 'off' && ph === 'wait') ? 'Verbindung wird aufgebaut …' : s === 'none' ? 'Dieser Browser kann keine Verbindung zu anderen aufbauen. Gegen den Computer kannst du trotzdem spielen.' : s === 'off' ? 'Die Verbindung ist unterbrochen und wird neu aufgebaut …' : seat ? '' : 'Eröffne eine Partie und schick deinem Mitspieler den Link. Ein Konto braucht keiner von euch.');
-  $('dHome').hidden = !on || !!seat; $('dWait').hidden = !(seat && ph === 'wait'); $('dAfter').hidden = !(seat && ph === 'over');
-  if (seat === 'h' && ph === 'wait') { txt($('dCode'), NET.code); txt($('dHint'), `Du spielst den ${SIDE[NET.set.side]}`.replace('den Nacht', 'die Nacht') + `, Karte ${LAND[NET.set.map]}. Schick deinem Mitspieler den Link oder nenn ihm den Code. Komm danach hierher zurück und lass die Seite offen.`); }
-  $('dShare').hidden = seat !== 'h';
-  if (seat === 'g' && ph === 'wait') { txt($('dCode'), NET.code); txt($('dHint'), NET.waited > 6000 ? 'Unter diesem Code meldet sich niemand. Stimmt der Code, und hat dein Mitspieler die Seite noch offen?' : 'Du trittst der Partie bei …'); }
-  if (ph === 'over') { txt($('dMore'), !NET.here ? `${NET.foe} ist nicht mehr da.` : NET.theirs ? `${NET.foe} möchte eine Revanche.` : NET.wants ? `Warte auf ${NET.foe} …` : 'Bei der Revanche tauscht ihr die Seiten.'); $('dAgain').disabled = !NET.here || NET.wants; }
-  const old = !seat && NET.saved(); $('dOld').hidden = !old; if (old) txt($('dOld'), `Partie ${old.code} fortsetzen`);
-  const g = seat ? [] : NET.games(), key = JSON.stringify(g); if (key === listed) return; listed = key;
-  $('dList').replaceChildren(...g.map(q => { const b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'); n.textContent = q.self ? 'Deine Partie von einem anderen Gerät' : `Gegen ${q.name || 'einen Mitspieler'} antreten`; t.textContent = `${q.run ? 'Läuft schon, Platz ist frei. ' : ''}Du spielst ${q.side ? 'die Nacht' : 'den Tag'}, Karte ${LAND[q.map]}, Code ${q.code}`; b.append(n, t); b.onclick = () => enterGame(q.code, q.lob); return b; }));
+const SIDE = ['Tag', 'Nacht'], picked1 = n => +document.querySelector(`[name=${n}]:checked`).value, teamMap = i => !!MAPS[i] && !!MAPS[i].starts;
+function modePage() {                // zu viert gibt es nur Karten mit vier Startplätzen
+  const team = tab === 'duel' && picked1('mode') === 4, l = [...document.querySelectorAll('[name=map]')]; txt($('dModeT'), team ? 'Zwei Tagspieler gegen zwei Nachtspieler. Es geht auch mit weniger: Freie Plätze übernimmt der Computer.' : '');
+  for (const i of l) { i.disabled = team && !teamMap(+i.value); i.parentNode.classList.toggle('off', i.disabled); } const c = l.find(i => i.checked); if (!c || c.disabled) { const f = l.find(i => !i.disabled); if (f) f.checked = true; }
 }
-function enterGame(c, lob) { wake(); NET.join(c, lob); }
-$('dOpen').onclick = () => { wake(); const v = n => +document.querySelector(`[name=${n}]:checked`).value; NET.drop(); NET.open(v('side'), v('map')); };
-$('dJoin').onsubmit = e => { e.preventDefault(); const c = $('dIn').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) return txt($('dErr'), 'Der Code besteht aus vier Buchstaben.'); txt($('dErr'), ''); $('dIn').value = ''; $('dIn').blur(); const g = NET.games().find(q => q.code === c); enterGame(c, g && g.lob); };
+document.querySelectorAll('[name=mode]').forEach(i => i.onchange = modePage);
+let seatKey = '';
+function seatsPage() {               // Warteraum zu viert
+  const t = !!NET.set && !!NET.set.team && NET.phase === 'wait' && NET.mine >= 0; $('dTeam').hidden = !t; if (!t) return; const h = NET.seat === 'h', free = NET.plan.filter(s => s === 0).length;
+  $('dLv').hidden = !h || !free; $('dGo').hidden = !h; txt($('dGo'), free ? `Starten, Computer übernimmt ${free === 1 ? 'einen Platz' : free + ' Plätze'}` : 'Partie starten'); document.querySelectorAll('[name=lv]').forEach(i => { i.checked = +i.value === NET.set.lv; });
+  const key = JSON.stringify([NET.plan, NET.mine]); if (key === seatKey) return; seatKey = key;
+  $('dSeats').replaceChildren(...[0, 1].flatMap(s => { const q = document.createElement('h3'); q.textContent = SIDE[s]; return [q, ...[s, s + 2].map(p => {
+    const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('span'), e = NET.plan[p] === 0; b.style.setProperty('--c', TINT[p]); b.className = e ? 'free' : ''; b.disabled = !e; b.dataset.p = p;
+    n.textContent = p === NET.mine ? 'Du' : e ? 'Frei' : Array.isArray(NET.plan[p]) && NET.plan[p][1] || 'Mitspieler'; d.textContent = p === NET.mine ? 'dein Platz' : e ? 'hierher wechseln' : 'ist da'; b.append(n, d); b.onclick = () => NET.sit(p); return b; })]; }));
+}
+function duelPage() {
+  if ($('duel').hidden) return modePage(); modePage(); seatsPage(); const s = NET.state, seat = NET.seat, ph = NET.phase, on = s === 'on' || s === 'off', team = !!NET.set && !!NET.set.team;
+  txt($('dState'), s === 'off' && LEITUNG.stuck ? 'Der Spielserver ist gerade nicht erreichbar. Prüf deine Internetverbindung. Es wird weiter versucht …' : s === 'load' || (s === 'off' && ph === 'wait') ? 'Verbindung wird aufgebaut …' : s === 'none' ? 'Dieser Browser kann keine Verbindung zu anderen aufbauen. Gegen den Computer kannst du trotzdem spielen.' : s === 'off' ? 'Die Verbindung ist unterbrochen und wird neu aufgebaut …' : seat ? '' : 'Eröffne eine Partie und schick den Link herum. Ein Konto braucht keiner von euch.');
+  $('dHome').hidden = !on || !!seat; $('dWait').hidden = !(seat && ph === 'wait'); $('dAfter').hidden = !(seat && ph === 'over');
+  if (seat && ph === 'wait') txt($('dCode'), NET.code);
+  if (seat === 'h' && ph === 'wait') { const k = MAPS[NET.set.map].name; txt($('dHint'), team ? `Zwei gegen zwei, Karte ${k}. Schick den Link an deine Mitspieler oder nenn ihnen den Code, und lass die Seite offen.` : `Du spielst ${NET.set.side ? 'die Nacht' : 'den Tag'}, Karte ${k}. Schick deinem Mitspieler den Link oder nenn ihm den Code. Komm danach hierher zurück und lass die Seite offen.`); }
+  $('dShare').hidden = seat !== 'h';
+  if (seat === 'g' && ph === 'wait') txt($('dHint'), NET.full && NET.waited < 6000 ? 'In dieser Partie ist kein Platz mehr frei.' : NET.waited > 6000 ? 'Unter diesem Code meldet sich niemand. Stimmt der Code, und ist die Seite dort noch offen?' : team && NET.mine >= 0 ? `Du bist dabei. Karte ${MAPS[NET.set.map].name}. ${NET.who(NET.set.h)} startet die Partie.` : 'Du trittst der Partie bei …');
+  if (ph === 'over') { txt($('dMore'), team ? NET.wants ? 'Warte auf die anderen …' : (NET.theirs ? 'Jemand möchte eine Revanche. ' : '') + 'Bei der Revanche tauschen die Teams die Seiten.' : !NET.here ? `${NET.foe} ist nicht mehr da.` : NET.theirs ? `${NET.foe} möchte eine Revanche.` : NET.wants ? `Warte auf ${NET.foe} …` : 'Bei der Revanche tauscht ihr die Seiten.'); $('dAgain').disabled = NET.wants || !(NET.here || team && seat === 'h'); }
+  const old = !seat && NET.saved(); $('dOld').hidden = !old; if (old) txt($('dOld'), `Partie ${old.code} fortsetzen`);
+}
+function enterGame(c) { wake(); NET.join(c); }
+$('dOpen').onclick = () => { wake(); modePage(); const team = picked1('mode') === 4; if (team && !teamMap(picked1('map'))) return; NET.drop(); NET.open(picked1('side'), picked1('map'), null, team); };
+$('dGo').onclick = () => { wake(); NET.begin(); };
+document.querySelectorAll('[name=lv]').forEach(i => i.onchange = () => NET.strength(+i.value));
+$('dJoin').onsubmit = e => { e.preventDefault(); const c = $('dIn').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) return txt($('dErr'), 'Der Code besteht aus vier Buchstaben.'); txt($('dErr'), ''); $('dIn').value = ''; $('dIn').blur(); enterGame(c); };
 /* Einladung: Der Link trägt den Code, der Mitspieler muss nur noch einmal tippen */
 const invited = () => { const c = (new URLSearchParams(location.search).get('code') || '').toUpperCase(); const own = NET.saved(); return /^[A-Z]{4}$/.test(c) && !(own && own.code === c) ? c : ''; };   // den eigenen Link geöffnet: dann lieber fortsetzen
 const uninvite = () => { const u = new URL(location.href); if (u.searchParams.has('code')) { u.searchParams.delete('code'); history.replaceState(null, '', u); } $('iPlay').hidden = false; txt($('iSkip'), 'Direkt ins Spiel'); };
@@ -799,26 +821,31 @@ $('dName').value = LEITUNG.name; $('dName').onchange = () => { LEITUNG.name = $(
 $('dStop').onclick = $('dBye').onclick = () => { uninvite(); NET.leave(); shelf(); };
 $('dOld').onclick = () => { const o = NET.saved(); if (!o) return shelf(); wake(); NET.open(o.set.side, o.set.map, o); };
 $('dAgain').onclick = () => { wake(); NET.again(); };
-function enterField() { side(); show(); reset(); const h = heroOf(ME); cam.x = h.x; cam.y = h.y; cam.z = zoomOf(1); $('report').hidden = true; play(); paused = true; }
+function enterField() { side(); show(); reset(); const h = heroOf(PL); cam.x = h.x; cam.y = h.y; cam.z = zoomOf(1); $('report').hidden = true; play(); paused = true; }
 function duelTick(dt) {
   if (!NET.seat) return; const w = NET.tick(dt); NET.smooth(dt); if (G.over !== null || !started) { $('hold').hidden = true; return; }
-  paused = !!w; holdOn(w); txt($('net'), `${NET.foe}${NET.rtt ? `, ${Math.round(NET.rtt)} ms` : ''}`); $('net').hidden = false;
+  paused = !!w; holdOn(w); const ms = NET.rtt ? `${Math.round(NET.rtt)} ms` : ''; txt($('net'), G.team ? ms : NET.foe + (ms && ', ' + ms)); $('net').hidden = false;
 }
-let shownHold = '';
+let shownHold = '', heldFor = -1;
 function holdOn(w = NET.tick(0)) {   // Tafel über dem Spielfeld, solange die Partie steht
-  const k = w ? w.join() + NET.foe : ''; if (k === shownHold && $('hold').hidden === !w) return; shownHold = k; $('hold').hidden = !w; if (!w) return;
-  const [r, v] = w, mine = v === ME, cnt = r === 'count'; $('hold').classList.toggle('count', cnt); if (build || tele) mode(null);
-  txt($('hTit'), cnt ? v : r === 'pause' ? 'Pause' : r === 'full' ? 'Schon besetzt' : r === 'sync' ? 'Gleich geht es los' : 'Die Partie wartet');
-  txt($('hTxt'), cnt ? `Du führst ${ME ? 'die Nacht' : 'den Tag'}` : r === 'pause' ? (mine ? 'Du hast angehalten. Die Partie steht für euch beide.' : `${NET.foe} hat angehalten.`) : r === 'full' ? 'In dieser Partie spielen schon zwei.' : r === 'sync' ? 'Das Schlachtfeld wird übertragen …' : r === 'gone' ? `${NET.foe} ist nicht verbunden. Mit dem Code ${NET.code} geht es weiter, sobald ihr beide wieder da seid.` : mine ? 'Gleich geht es weiter.' : `${NET.foe} hat die Seite gerade nicht offen oder die Verbindung hängt. Es geht von selbst weiter.`);
-  $('hGo').hidden = r !== 'pause'; $('hGive').hidden = r !== 'pause'; $('hCtrl').hidden = $('hMus').hidden = r !== 'pause'; $('hOut').hidden = r === 'pause' || cnt; txt($('hGive'), 'Aufgeben'); $('hGive').dataset.sure = '';
+  const k = w ? w.join() + (w[1] >= 0 ? NET.who(w[1]) : '') + NET.seat : ''; if (k === shownHold && $('hold').hidden === !w) return; shownHold = k; $('hold').hidden = !w; if (!w) return;
+  const [r, v] = w, mine = v === PL, cnt = r === 'count', n = cnt ? '' : NET.who(v), wait = r === 'gone' || r === 'away'; $('hold').classList.toggle('count', cnt); if (build || tele) mode(null);
+  txt($('hTit'), cnt ? v : r === 'pause' ? 'Pause' : r === 'full' ? 'Kein Platz frei' : r === 'sync' ? 'Gleich geht es los' : 'Die Partie wartet');
+  txt($('hTxt'), cnt ? G.team ? `${ME ? 'Nacht' : 'Tag'}: du und ${fin(NET.plan[PL ^ 2]) ? 'der Computer' : NET.who(PL ^ 2)}` : `Du führst ${ME ? 'die Nacht' : 'den Tag'}` : r === 'pause' ? (mine ? 'Du hast angehalten. Die Partie steht für alle.' : `${n} hat angehalten.`) : r === 'full' ? 'Deinen Platz hat jetzt jemand anderes.' : r === 'sync' ? 'Das Schlachtfeld wird übertragen …' : r === 'gone' ? `${n} ist nicht verbunden. Mit dem Code ${NET.code} geht es weiter, sobald alle wieder da sind.` : mine ? 'Gleich geht es weiter.' : `${n} hat die Seite gerade nicht offen oder die Verbindung hängt. Es geht von selbst weiter.`);
+  heldFor = v; $('hBot').hidden = !(wait && G.team && NET.seat === 'h' && !mine); txt($('hBot'), 'Computer übernimmt solange');
+  const out = G.team && NET.seat === 'g'; $('hGo').hidden = r !== 'pause'; $('hGive').hidden = r !== 'pause'; $('hCtrl').hidden = $('hMus').hidden = r !== 'pause'; $('hOut').hidden = r === 'pause' || cnt; txt($('hGive'), out ? 'Aussteigen' : G.team ? 'Für dein Team aufgeben' : 'Aufgeben'); $('hGive').dataset.sure = '';
 }
+$('hBot').onclick = () => NET.takeOver(heldFor);
 $('hGo').onclick = () => { say(NET.run('pause', 0)); };
 $('hCtrl').onclick = () => $('mCtrl').click(); $('hMus').onclick = () => $('mMus').click();
-$('hGive').onclick = () => { const b = $('hGive'); if (!b.dataset.sure) { b.dataset.sure = '1'; return txt(b, 'Wirklich aufgeben?'); } say(NET.run('give')); };
+$('hGive').onclick = () => {
+  const b = $('hGive'), out = G.team && NET.seat === 'g'; if (!b.dataset.sure) { b.dataset.sure = '1'; return txt(b, out ? 'Wirklich? Der Computer spielt für dich weiter.' : 'Wirklich aufgeben?'); }
+  if (say(NET.run('give')) && out) setTimeout(() => $('hOut').onclick(), 600);
+};
 $('hOut').onclick = () => { uninvite(); NET.save(); NET.leave(); $('hold').hidden = true; $('net').hidden = true; started = false; tab = 'duel'; leaveIntro(); };
 const netUi = {
-  key: DUELL + 'partie', lobby() { if (!$('menu').hidden) duelPage(); }, synced() { lifeInit(); const h = heroOf(ME); if (h) { cam.x = h.x; cam.y = h.y; } sync(); },
-  begin(set, me, guest) { clearCine(); newGame(3, set.map, { me, off: set.seed % 2 ? 60 : 0, seed: set.seed, duel: true, guest }); enterField(); },
+  key: DUELL + 'partie', lobby() { if (!$('menu').hidden) duelPage(); }, synced() { lifeInit(); const h = heroOf(PL); if (h) { cam.x = h.x; cam.y = h.y; } sync(); },
+  begin(set, p, guest) { clearCine(); newGame(3, set.map, { me: p & 1, pl: p, team: set.team, off: set.seed % 2 ? 60 : 0, seed: set.seed, duel: true, guest }); enterField(); },
   resume(g) { clearCine(); adopt(g); enterField(); }
 };
 setInterval(() => { if (!$('menu').hidden) duelPage(); }, 1000);

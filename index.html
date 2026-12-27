@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Tag gegen Nacht</title>
 <base href="spiel/">
-<meta name="description" content="Echtzeit-Strategiespiel im Browser: Die Mächte des Tages gegen die der Nacht. Allein gegen den Computer oder zu zweit über einen Link.">
+<meta name="description" content="Echtzeit-Strategiespiel im Browser: Die Mächte des Tages gegen die der Nacht. Allein gegen den Computer, zu zweit oder zwei gegen zwei über einen Link.">
 <link rel="icon" href="../icon.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="../gemeinsam/schrift/schrift.css">
@@ -27,6 +27,8 @@
   <div id="bars">
     <div class="hpb day"><span id="hn0">Heliodor</span><div><i id="hp0"></i></div></div>
     <div class="hpb night"><span id="hn1">Nyxgard</span><div><i id="hp1"></i></div></div>
+    <div class="hpb day" hidden><span id="hn2"></span><div><i id="hp2"></i></div></div>
+    <div class="hpb night" hidden><span id="hn3"></span><div><i id="hp3"></i></div></div>
   </div>
   <p id="net" hidden></p>
   <canvas id="mini" aria-label="Übersichtskarte"></canvas>
@@ -64,7 +66,7 @@
   </footer>
 </div>
 
-<div id="hold" hidden><div><h2 id="hTit"></h2><p id="hTxt" role="status"></p><button id="hGo">Weiterspielen</button><button id="hCtrl">Steuerung</button><button id="hMus">Musik</button><button id="hGive">Aufgeben</button><button id="hOut">Partie verlassen</button></div></div>
+<div id="hold" hidden><div><h2 id="hTit"></h2><p id="hTxt" role="status"></p><button id="hGo">Weiterspielen</button><button id="hBot" hidden></button><button id="hCtrl">Steuerung</button><button id="hMus">Musik</button><button id="hGive">Aufgeben</button><button id="hOut">Partie verlassen</button></div></div>
 <p id="toast" role="status"></p>
 
 <main id="menu">
@@ -73,13 +75,16 @@
     <p id="mText">Zwei Mächte, ein Land. Führe deinen Helden, baue ein Netz aus Energie und zerstöre das Basislager deines Gegners.</p>
     <button id="mRep" hidden>Statistik der Partie ansehen</button>
     <button id="mSaga"><small>Kampagne</small>Die gestohlene Sonne<span id="mSagaN"></span></button>
-    <div id="tabs"><button id="tFree" class="act">Freies Spiel</button><button id="tDuel">Zu zweit</button><button id="tCamp">Einführung</button></div>
+    <div id="tabs"><button id="tFree" class="act">Freies Spiel</button><button id="tDuel">Gemeinsam</button><button id="tCamp">Einführung</button></div>
     <div id="duel">
       <p id="dState" role="status"></p>
       <div id="dHome"><button id="dOld" hidden></button><div id="dList"></div>
+        <fieldset id="dMode"><legend>Wie viele spielen mit?</legend>
+          <label><input type="radio" name="mode" value="2" checked><span>Zu zweit</span></label><label><input type="radio" name="mode" value="4"><span>Zwei gegen zwei</span></label></fieldset><p id="dModeT"></p>
         <div id="dSet"></div><label id="dNameL" for="dName">Dein Name, wenn du magst</label><input id="dName" maxlength="24" autocomplete="nickname"><button id="dOpen">Partie eröffnen</button>
-        <form id="dJoin"><label for="dIn">Code deines Mitspielers</label><input id="dIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button>Beitreten</button></form><p id="dErr" role="alert"></p></div>
-      <div id="dWait" hidden><b id="dCode"></b><p id="dHint"></p><button id="dShare" hidden>Link an Mitspieler schicken</button><button id="dStop">Abbrechen</button></div>
+        <form id="dJoin"><label for="dIn">Code einer Partie</label><input id="dIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button>Beitreten</button></form><p id="dErr" role="alert"></p></div>
+      <div id="dWait" hidden><b id="dCode"></b><p id="dHint"></p><button id="dShare" hidden>Link an Mitspieler schicken</button>
+        <div id="dTeam" hidden><div id="dSeats"></div><fieldset id="dLv"><legend>Stärke des Computers auf freien Plätzen</legend><label><input type="radio" name="lv" value="0" checked><span>Leicht</span></label><label><input type="radio" name="lv" value="1"><span>Mittel</span></label><label><input type="radio" name="lv" value="2"><span>Schwer</span></label></fieldset><button id="dGo">Partie starten</button></div><button id="dStop">Abbrechen</button></div>
       <div id="dAfter" hidden><p id="dMore"></p><button id="dAgain">Revanche</button><button id="dBye">Partie verlassen</button></div>
     </div>
     <div id="camp" hidden><div id="mList"></div><p id="mStory"></p><p id="mGoal"><b>Ziel:</b> <span id="mTask"></span></p></div>
@@ -105,8 +110,9 @@
       <li><b>Das Gelände zählt.</b> Berge und Seen versperren den Weg, Flüsse bremsen. Der Wald schützt die Nacht auch am Tag, leuchtende Kristalle schützen den Tag bei Nacht.</li>
       <li><b>Dein Held</b> wählt bei jedem Aufstieg eine Verbesserung. Ab Stufe 5 beherrscht er eine große Fähigkeit: Der Tag ruft die Sonne, die Nacht löscht die Türme des Gegners.</li>
       <li><b>Der Steinhirsch</b> schläft in der Mitte der Karte. Greif ihn mit einer großen Truppe an. Wer ihn bezwingt, dem folgt er für 90 Sekunden.</li>
+      <li><b>Zwei gegen zwei</b> hat jeder seinen Helden, sein Basislager und seine Truppen. Verbindet ihr eure Netze mit Türmen, teilt ihr die Essenz. Gewonnen ist erst, wenn beide Basislager der Gegner gefallen sind.</li>
     </ul></details>
-    <p id="mFoot">Zu zweit laufen die Daten verschlüsselt über einen kleinen Spielserver bei Cloudflare, der nichts davon speichert. <a href="../LIZENZEN.md" target="_blank" rel="noopener">Lizenzen</a></p>
+    <p id="mFoot">Beim gemeinsamen Spiel laufen die Daten verschlüsselt über einen kleinen Spielserver bei Cloudflare, der nichts davon speichert. <a href="../LIZENZEN.md" target="_blank" rel="noopener">Lizenzen</a></p>
   </div>
 </main>
 

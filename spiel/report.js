@@ -7,7 +7,7 @@ let rep = null;
 function report(o) {                 // o: {el, title, sub, home, units, me, next}
   const R = G.rec, S = R.s, end = S[S.length - 1][0], t0 = S[0][0]; cancelAnimationFrame(rep && rep.raf);
   rep = { o, S, R, end, t0, t: end, m: 0, run: false, raf: 0 };
-  const key = s => `<span><i style="background:${INK[s]}"></i>${o.home[s]}${s === o.me ? ' (du)' : ''}</span>`;
+  const key = s => `<span><i style="background:${INK[s]}"></i>${o.home[s]}${s === o.me ? o.team ? ' (dein Team)' : ' (du)' : ''}</span>`;
   const sum = a => Object.values(a).reduce((x, y) => x + y, 0), most = i => [0, 1].map(s => Math.max(...S.map(r => r[i + s]))), two = f => [f(0), f(1)];
   const bar = (n, v, u = '', img) => { const m = Math.max(...v, .001); return `<tr><th scope="row">${img ? `<img alt="" src="${img[0]}">` : ''}<span>${n}</span>${img ? `<img alt="" src="${img[1]}">` : ''}</th>${[0, 1].map(s => `<td class="d${s}"><b>${num(v[s])}${u}</b><i><u style="width:${v[s] / m * 100}%;background:${INK[s]}"></u></i></td>`).join('')}</tr>`; };
   const table = (cap, rows) => `<table class="duel"><caption>${cap}</caption><thead><tr><th>Wert</th><th>${o.home[0]}</th><th>${o.home[1]}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
@@ -25,9 +25,9 @@ function report(o) {                 // o: {el, title, sub, home, units, me, nex
   ${turns(o, R, S)}
   <section><h2>Im Vergleich</h2><div class="keys">${key(0)}${key(1)}</div>
   ${table('Ausgebildete Einheiten', Object.keys(o.units).map(k => bar(o.units[k][0].join(' / '), two(s => R.tr[s][k] || 0), '', pic(k))))}
-  ${table('Bauen', [bar('Lager gebaut', two(s => R.made[s].camp)), bar('Türme gebaut', two(s => R.made[s].tower)), bar('Meiste Türme gleichzeitig', most(5)), bar('Größte Fläche', most(1), ' %'), bar('Ausbaustufen von Lagern und Basis', two(s => R.up[s].stage)), bar('Türme mit größerem Feld', two(s => R.up[s].far)), bar('Türme mit stärkerem Feld', two(s => R.up[s].bright)), bar('Verbesserungen der Truppen', two(s => G.lvl[s]))])}
+  ${table('Bauen', [bar('Lager gebaut', two(s => R.made[s].camp)), bar('Türme gebaut', two(s => R.made[s].tower)), bar('Meiste Türme gleichzeitig', most(5)), bar('Größte Fläche', most(1), ' %'), bar('Ausbaustufen von Lagern und Basis', two(s => R.up[s].stage)), bar('Türme mit größerem Feld', two(s => R.up[s].far)), bar('Türme mit stärkerem Feld', two(s => R.up[s].bright)), bar('Verbesserungen der Truppen', two(s => Math.max(G.lvl[s], G.lvl[s + 3] || 0)))])}
   ${table('Kämpfen', [bar('Schaden ausgeteilt', two(s => r1(R.dmg[s]))), bar('Gebäude zerstört', two(s => sum(R.fell[1 - s]) + (R.st.some(q => q.k === 'base' && q.s !== s && q.b !== null) ? 1 : 0))), bar('Einheiten verloren', two(s => G.lost[s])), bar('Größtes Heer', most(3)), bar('Schaden durch die falsche Tageszeit erlitten', two(s => r1(R.sky[s])))])}
-  ${table('Held und Essenz', [bar('Heldenstufe', two(s => heroOf(s) ? heroOf(s).lv : 1)), bar('Held gefallen', R.hdie), bar('Fähigkeiten eingesetzt', R.cast), bar('Essenz erzeugt', two(s => r1(R.ess[s]))), bar('Essenz ausgegeben', two(s => r1(R.spent[s]))), bar('Einheiten teleportiert', R.tele), bar('Wächter besiegt', R.guard), bar('Sternschnuppen gefangen', R.star)])}
+  ${table('Held und Essenz', [bar('Heldenstufe', two(s => Math.max(1, ...heroesOf(s).map(h => h.lv)))), bar('Held gefallen', R.hdie), bar('Fähigkeiten eingesetzt', R.cast), bar('Essenz erzeugt', two(s => r1(R.ess[s]))), bar('Essenz ausgegeben', two(s => r1(R.spent[s]))), bar('Einheiten teleportiert', R.tele), bar('Wächter besiegt', R.guard), bar('Sternschnuppen gefangen', R.star)])}
   </section>`;
   const $ = i => document.getElementById(i), pic0 = document.createElement('canvas'); pic0.width = 1000; pic0.height = 600; const px = pic0.getContext('2d'); px.drawImage(ground, 0, 0, 1000, 600); for (const q of MAP.rock) oval(px, '#6a6068', q[0] / 3, q[1] / 3, q[2] / 3, q[3] / 3); rep.pic = pic0;
   $('rT').oninput = () => { rep.run = false; seek2(+$('rT').value); };
